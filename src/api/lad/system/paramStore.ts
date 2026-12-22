@@ -86,6 +86,16 @@ const PARAM_SEED: SystemParam[] = [
     updatedAt: '2026-06-01 09:00:00'
   },
   {
+    id: 'sp-022',
+    paramKey: 'control.adsb.filter.range.km',
+    paramName: 'ADS-B数据筛选范围（km）',
+    group: '管制',
+    valueType: 'number',
+    paramValue: 5,
+    remark: 'ADS-B 数据的筛选范围，单位 km',
+    updatedAt: '2026-12-22 00:00:00'
+  },
+  {
     id: 'sp-013',
     paramKey: 'simulate.temperature',
     paramName: '模拟温度（℃）',
@@ -173,7 +183,7 @@ function cloneParamSeed(): SystemParam[] {
 
 let allParams: SystemParam[] = cloneParamSeed()
 
-export const SYSTEM_PARAM_STORE_VERSION = 10
+export const SYSTEM_PARAM_STORE_VERSION = 11
 
 function ensureStoreVersion() {
   const g = globalThis as { __ladSystemParamStoreVer?: number }
