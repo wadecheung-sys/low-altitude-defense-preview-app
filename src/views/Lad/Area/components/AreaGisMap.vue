@@ -129,7 +129,6 @@ function syncEditLayer() {
     onBodyMouseDown: startBodyDrag,
     onHandleMouseDown: startHandleDrag
   })
-  ;(editLayer as L.LayerGroup & { bringToFront?: () => void }).bringToFront?.()
 }
 
 function startBodyDrag(ev: L.LeafletMouseEvent) {

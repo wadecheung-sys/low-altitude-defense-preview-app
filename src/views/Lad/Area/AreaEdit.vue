@@ -68,7 +68,7 @@ const form = ref({
 
 const DRAFT_REGION_ID = '__draft__'
 
-/** 默认隐藏其他区域；开启后把已保存区域一并交给叠加渲染，恢复优先级镂空与空间对照。 */
+/** 默认隐藏其他区域；开启后把已保存区域一并交给叠加渲染，按优先级叠放并做空间对照。 */
 const showOtherRegions = ref(false)
 
 const otherRegions = computed(() => siteOptions.value.filter((site) => site.id !== recordId.value))
@@ -357,7 +357,7 @@ watch(
               :max="CLIP_PRIORITY_MAX"
               class="w-100%"
             />
-            <p class="area-field-tip"> 数值越大越优先保留；重叠时低优先级区域会被镂空扣除。 </p>
+            <p class="area-field-tip"> 数值越大越优先显示；重叠时高优先级区域绘制在上层。 </p>
           </ElFormItem>
           <ElFormItem label="区域颜色" required>
             <div class="area-color-field">

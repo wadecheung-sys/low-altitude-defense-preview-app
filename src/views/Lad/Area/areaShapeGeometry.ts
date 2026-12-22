@@ -10,7 +10,7 @@ export interface RegionShapeRef {
   shapes: AreaShape[]
 }
 
-/** 画布绘制单元：外轮廓 + 需镂空的低优先级重叠图形 */
+/** 绘制单元：外轮廓 + 需镂空的低优先级重叠图形（holes 仅数据层保留，GIS 地图渲染不消费） */
 export interface AreaPaintItem {
   key: string
   regionId: string

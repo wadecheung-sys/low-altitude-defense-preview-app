@@ -11,13 +11,19 @@ import { getShapeHandles } from './areaGisShapeEdit'
 import basemapUrl from '@/assets/area-basemap.jpg'
 import L from 'leaflet'
 
+/**
+ * 图层 pane：固定叠放层级。
+ * 过去 zoneLayer 每次重绘都 clearLayers() + addTo()，Leaflet SVG renderer 用 appendChild，
+ * 导致「显示其他区域」后绘制层被追加到 SVG 末尾、盖住 editLayer 并吞掉 mousedown。
+ * 分 pane 后层级由 z-index 决定，与重绘顺序无关。
+ */
+const AREA_ZONES_PANE = 'areaZones'
+const AREA_EDIT_PANE = 'areaEdit'
+const AREA_PREVIEW_PANE = 'areaPreview'
+
 /** 地图叠放：先绘低裁剪优先级，后绘高优先级（高优先级图形压住低优先级） */
 export function sortPaintItemsForMapStack(items: AreaPaintItem[]): AreaPaintItem[] {
   return [...items].sort((a, b) => a.renderOrder - b.renderOrder)
-}
-
-function holeRings(holes: AreaShape[]): [number, number][][] {
-  return holes.map((h) => shapeToLatLngRing(h)).filter((r) => r.length >= 3)
 }
 
 function fillFromItem(item: AreaPaintItem) {
@@ -39,6 +45,10 @@ export function renderPaintItemsOnMap(
     // 当前编辑区域强调显示，其他区域作为对照层弱化为虚线浅填充，避免遮挡绘制操作。
     const isHighlight = !!item.highlight
     const style: L.PathOptions = {
+      pane: AREA_ZONES_PANE,
+      // 当前区域高亮层与可编辑图形完全重叠，不接收任何鼠标事件，避免吞掉拖拽。
+      // 对照层保留交互仅为悬浮标注（只读展示），编辑交互一律由 areaEdit pane 承担。
+      interactive: !isHighlight,
       color,
       fillColor: color,
       fillOpacity: isHighlight ? fillOpacity : Math.min(fillOpacity, 0.22),
@@ -49,7 +59,10 @@ export function renderPaintItemsOnMap(
 
     let layer: L.Layer | null = null
 
-    if (item.shape.type === 'circle' && !item.holes.length) {
+    // 不做镂空：hole 环会被 SVG stroke 一并描边，视觉上像「区域里破了个洞」。
+    // 优先级层级改由 sortPaintItemsForMapStack 的绘制顺序（低优先级先画、高优先级后画）
+    // 配合半透明填充表达；item.holes 仅在数据层保留，渲染层不再消费。
+    if (item.shape.type === 'circle') {
       const [lat, lng] = percentToLatLng(item.shape.cx ?? 50, item.shape.cy ?? 50)
       layer = L.circle([lat, lng], {
         ...style,
@@ -58,11 +71,7 @@ export function renderPaintItemsOnMap(
     } else {
       const outer = shapeToLatLngRing(item.shape)
       if (outer.length < 3) return
-      const holes = holeRings(item.holes)
-      layer =
-        holes.length > 0
-          ? L.polygon([outer, ...holes] as L.LatLngExpression[][], style)
-          : L.polygon(outer, style)
+      layer = L.polygon(outer, style)
     }
 
     if (!layer) return
@@ -90,6 +99,7 @@ export function renderPaintItemsOnMap(
 }
 
 const previewStyle: L.PathOptions = {
+  pane: AREA_PREVIEW_PANE,
   color: '#409eff',
   fillColor: '#409eff',
   fillOpacity: 0.15,
@@ -118,6 +128,7 @@ export function renderPreviewShape(group: L.LayerGroup, shape: AreaShape | null)
 }
 
 const editShapeStyle: L.PathOptions = {
+  pane: AREA_EDIT_PANE,
   color: '#409eff',
   fillColor: '#409eff',
   fillOpacity: 0.22,
@@ -127,6 +138,7 @@ const editShapeStyle: L.PathOptions = {
 }
 
 const editHitStyle: L.PathOptions = {
+  pane: AREA_EDIT_PANE,
   color: 'transparent',
   fillColor: '#409eff',
   fillOpacity: 0.05,
@@ -136,6 +148,7 @@ const editHitStyle: L.PathOptions = {
 }
 
 const handleStyle: L.CircleMarkerOptions = {
+  pane: AREA_EDIT_PANE,
   radius: 7,
   color: '#409eff',
   fillColor: '#ffffff',
@@ -242,6 +255,16 @@ export function createAreaGisMap(container: HTMLElement): {
     maxBounds: BASEMAP_BOUNDS,
     maxBoundsViscosity: 1.0
   }).setView([GIS_BASE_LAT, GIS_BASE_LNG], 15)
+
+  // pane 层级固定：底图 400（overlayPane 默认）< 区域对照 410 < 编辑 450 < 绘制预览 470。
+  // zoneLayer 每次重绘只影响自身 pane 内部顺序，不会再跨 pane 压住编辑层。
+  const zonesPane = map.createPane(AREA_ZONES_PANE)
+  zonesPane.style.zIndex = '410'
+  const editPane = map.createPane(AREA_EDIT_PANE)
+  editPane.style.zIndex = '450'
+  const previewPane = map.createPane(AREA_PREVIEW_PANE)
+  previewPane.style.zIndex = '470'
+  previewPane.style.pointerEvents = 'none'
 
   L.imageOverlay(basemapUrl, BASEMAP_BOUNDS, { interactive: false }).addTo(map)
 
