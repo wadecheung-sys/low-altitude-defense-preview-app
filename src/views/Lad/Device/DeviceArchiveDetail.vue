@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { getDeviceArchiveDetailApi, saveDeviceArchiveApi } from '@/api/lad/device'
-import { DEVICE_CLASS_OPTIONS, isValidDeviceClass } from '@/api/lad/device/deviceSafety'
+import {
+  DEVICE_ANGLE_MAX_DEG,
+  DEVICE_ANGLE_MIN_DEG,
+  DEVICE_CLASS_OPTIONS,
+  DEVICE_RANGE_MAX_M,
+  DEVICE_RANGE_MIN_M,
+  defaultRangeFieldsForClass,
+  isOmnidirectionalDevice,
+  isValidDeviceClass
+} from '@/api/lad/device/deviceSafety'
 import type {
   DeviceArchiveAttachment,
   DeviceArchiveCategory,
@@ -23,6 +32,7 @@ import {
   ElFormItem,
   ElImage,
   ElInput,
+  ElInputNumber,
   ElRadio,
   ElRadioGroup,
   ElMessage,
@@ -168,15 +178,38 @@ const form = reactive({
   deviceType: '',
   vendor: '',
   deviceModel: '',
-  remark: ''
+  remark: '',
+  detectionRangeM: undefined as number | undefined,
+  countermeasureRangeM: undefined as number | undefined,
+  countermeasureAngleDeg: undefined as number | undefined
 })
 
-const rules: FormRules = {
+/** 类别相关的能力范围只在对应类别下参与校验，避免选中侦测类时要求填反制字段。 */
+const rules = computed<FormRules>(() => ({
   deviceClass: [{ required: true, message: '请选择设备类别', trigger: 'change' }],
   archiveName: [{ required: true, message: '请输入档案名称', trigger: 'blur' }],
   deviceType: [{ required: true, message: '请选择设备类型', trigger: 'change' }],
   vendor: [{ required: true, message: '请选择厂商', trigger: 'change' }],
-  deviceModel: [{ required: true, message: '请输入设备型号', trigger: 'blur' }]
+  deviceModel: [{ required: true, message: '请输入设备型号', trigger: 'blur' }],
+  ...(form.deviceClass === 'detection'
+    ? { detectionRangeM: [{ required: true, message: '请输入侦测范围', trigger: 'change' }] }
+    : {}),
+  ...(form.deviceClass === 'countermeasure'
+    ? {
+        countermeasureRangeM: [{ required: true, message: '请输入反制范围', trigger: 'change' }],
+        countermeasureAngleDeg: [
+          { required: true, message: '请输入反制范围张角', trigger: 'change' }
+        ]
+      }
+    : {})
+}))
+
+/** 用户切换设备类别时给出该类默认值，并清掉另一类的字段（回填详情不触发）。 */
+function onDeviceClassChange(value: unknown) {
+  const defaults = isValidDeviceClass(value) ? defaultRangeFieldsForClass(value) : {}
+  form.detectionRangeM = defaults.detectionRangeM
+  form.countermeasureRangeM = defaults.countermeasureRangeM
+  form.countermeasureAngleDeg = defaults.countermeasureAngleDeg
 }
 
 let indicatorSeq = 0
@@ -195,6 +228,9 @@ function resetCreateState() {
   form.deviceModel = ''
   form.remark = ''
   form.deviceClass = ''
+  form.detectionRangeM = undefined
+  form.countermeasureRangeM = undefined
+  form.countermeasureAngleDeg = undefined
   enabledState.value = true
   recordCategory.value = 'radar'
   imageUrl.value = DEVICE_ARCHIVE_PLACEHOLDER
@@ -213,6 +249,9 @@ const applyDetail = (data: DeviceArchiveDetail) => {
   form.deviceModel = data.deviceModel
   form.remark = data.remark
   form.deviceClass = data.deviceClass
+  form.detectionRangeM = data.detectionRangeM
+  form.countermeasureRangeM = data.countermeasureRangeM
+  form.countermeasureAngleDeg = data.countermeasureAngleDeg
   enabledState.value = data.enabled
   recordCategory.value = data.category
   imageUrl.value = data.imageUrl
@@ -331,6 +370,9 @@ async function save() {
       remark: form.remark,
       deviceClass: form.deviceClass,
       imageUrl: imageUrl.value,
+      detectionRangeM: form.detectionRangeM ?? undefined,
+      countermeasureRangeM: form.countermeasureRangeM ?? undefined,
+      countermeasureAngleDeg: form.countermeasureAngleDeg ?? undefined,
       attachments: attachmentRows.value.map((item) => ({ ...item })),
       specifications: specificationRows.value.map((r) => ({
         id: r.id,
@@ -425,7 +467,11 @@ watch(
             <ElInput v-model="form.archiveName" placeholder="请输入档案名称" clearable />
           </ElFormItem>
           <ElFormItem label="设备类别" prop="deviceClass" required>
-            <ElRadioGroup v-model="form.deviceClass" aria-label="设备类别">
+            <ElRadioGroup
+              v-model="form.deviceClass"
+              aria-label="设备类别"
+              @change="onDeviceClassChange"
+            >
               <ElRadio
                 v-for="option in DEVICE_CLASS_OPTIONS"
                 :key="option.value"
@@ -435,6 +481,56 @@ watch(
               </ElRadio>
             </ElRadioGroup>
           </ElFormItem>
+          <ElFormItem
+            v-if="form.deviceClass === 'detection'"
+            label="侦测范围（m）"
+            prop="detectionRangeM"
+            required
+          >
+            <ElInputNumber
+              v-model="form.detectionRangeM"
+              :min="DEVICE_RANGE_MIN_M"
+              :max="DEVICE_RANGE_MAX_M"
+              :precision="0"
+              :step="100"
+              :controls="false"
+              class="w-100%"
+            />
+          </ElFormItem>
+          <template v-if="form.deviceClass === 'countermeasure'">
+            <ElFormItem label="反制范围（m）" prop="countermeasureRangeM" required>
+              <ElInputNumber
+                v-model="form.countermeasureRangeM"
+                :min="DEVICE_RANGE_MIN_M"
+                :max="DEVICE_RANGE_MAX_M"
+                :precision="0"
+                :step="100"
+                :controls="false"
+                class="w-100%"
+              />
+            </ElFormItem>
+            <ElFormItem label="反制范围张角（°）" prop="countermeasureAngleDeg" required>
+              <div class="archive-detail-range-field">
+                <ElInputNumber
+                  v-model="form.countermeasureAngleDeg"
+                  :min="DEVICE_ANGLE_MIN_DEG"
+                  :max="DEVICE_ANGLE_MAX_DEG"
+                  :precision="0"
+                  :step="5"
+                  :controls="false"
+                  class="archive-detail-range-input"
+                />
+                <ElTag
+                  v-if="isOmnidirectionalDevice(form.countermeasureAngleDeg)"
+                  size="small"
+                  type="success"
+                  effect="light"
+                >
+                  全向
+                </ElTag>
+              </div>
+            </ElFormItem>
+          </template>
           <ElFormItem label="设备类型" prop="deviceType" required>
             <ElSelect v-model="form.deviceType" placeholder="--" clearable class="w-100%">
               <ElOption
@@ -810,6 +906,18 @@ watch(
   to {
     transform: rotate(360deg);
   }
+}
+
+.archive-detail-range-field {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+}
+
+.archive-detail-range-input {
+  flex: 1;
+  min-width: 0;
 }
 
 .archive-detail-form {

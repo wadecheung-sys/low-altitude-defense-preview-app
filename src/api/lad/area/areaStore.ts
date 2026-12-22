@@ -7,6 +7,9 @@ import type {
   AreaShape
 } from './types'
 import {
+  AREA_ALTITUDE_DEFAULT,
+  AREA_ALTITUDE_MAX,
+  AREA_ALTITUDE_MIN,
   CLIP_PRIORITY_MAX,
   CLIP_PRIORITY_MIN,
   defaultAlarmForType,
@@ -36,6 +39,7 @@ const seed: AreaRegion[] = [
     parentSiteName: '反制处置区',
     regionType: 'nuclear',
     clipPriority: 90,
+    altitude: AREA_ALTITUDE_DEFAULT,
     alarmEnabled: true,
     color: defaultColorForType('nuclear'),
     shapes: [
@@ -61,6 +65,7 @@ const seed: AreaRegion[] = [
     parentSiteName: '外围监测区',
     regionType: 'dispose',
     clipPriority: 70,
+    altitude: AREA_ALTITUDE_DEFAULT,
     alarmEnabled: true,
     color: defaultColorForType('dispose'),
     shapes: [
@@ -86,6 +91,7 @@ const seed: AreaRegion[] = [
     parentSiteName: '',
     regionType: 'warning',
     clipPriority: 40,
+    altitude: AREA_ALTITUDE_DEFAULT,
     alarmEnabled: true,
     color: defaultColorForType('warning'),
     shapes: [
@@ -111,6 +117,7 @@ const seed: AreaRegion[] = [
     parentSiteName: '外围监测区',
     regionType: 'testflight',
     clipPriority: 15,
+    altitude: AREA_ALTITUDE_DEFAULT,
     alarmEnabled: false,
     color: defaultColorForType('testflight'),
     shapes: [
@@ -132,6 +139,12 @@ let allRegions = seed.map((row) => ({ ...row, shapes: cloneShapes(row.shapes) })
 
 function clampPriority(n: number) {
   return Math.min(CLIP_PRIORITY_MAX, Math.max(CLIP_PRIORITY_MIN, Math.round(n)))
+}
+
+/** 区域高度（m）归一化：非法/缺省值回落到默认值，并限制在允许范围内。 */
+function resolveAltitude(n: number | undefined): number {
+  const value = typeof n === 'number' && Number.isFinite(n) ? Math.round(n) : AREA_ALTITUDE_DEFAULT
+  return Math.min(AREA_ALTITUDE_MAX, Math.max(AREA_ALTITUDE_MIN, value))
 }
 
 function resolveRegionType(body: AreaRegionSavePayload): AreaRegionType {
@@ -221,6 +234,7 @@ export function saveAreaRegion(body: AreaRegionSavePayload): AreaRegion {
     parentId: body.parentId || null,
     regionType,
     clipPriority: clampPriority(body.clipPriority ?? defaultClipPriorityForType(regionType)),
+    altitude: resolveAltitude(body.altitude),
     alarmEnabled: body.alarmEnabled ?? defaultAlarmForType(regionType),
     color: body.color,
     shapes

@@ -2,6 +2,8 @@ import type { AreaRegionType, AreaShape } from '@/api/lad/area/types'
 
 export interface RegionShapeRef {
   regionId: string
+  /** 区域名称，用于叠加层的悬浮标注。 */
+  label?: string
   regionType: AreaRegionType
   clipPriority: number
   color: string
@@ -18,6 +20,7 @@ export interface AreaPaintItem {
   shape: AreaShape
   fillColor: string
   holes: AreaShape[]
+  label?: string
   highlight?: boolean
 }
 
@@ -115,6 +118,7 @@ export function buildAreaPaintItems(
         shape: { ...shape, color: shape.color || region.color },
         fillColor: tintFill(region.color, alpha),
         holes,
+        label: region.label,
         highlight: options.highlightRegionId ? region.regionId === options.highlightRegionId : false
       })
     })

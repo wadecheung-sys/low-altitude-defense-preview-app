@@ -54,8 +54,8 @@ const dictTypesSeed: DictTypeItem[] = [
     dictCode: 'area_region_type',
     dictName: '区域类型',
     remark: '与区域管理一致，供威胁评估等模块引用',
-    itemCount: 9,
-    updatedAt: '2026-05-21 10:00:00'
+    itemCount: 10,
+    updatedAt: '2026-12-22 00:00:00'
   },
   {
     id: 'dt-008',
@@ -229,11 +229,19 @@ const dictEntriesSeed: DictEntryItem[] = [
     updatedAt: '2026-05-21 10:00:00'
   },
   {
+    id: 'de-area-nofire',
+    dictTypeId: 'dt-007',
+    label: '禁打区',
+    value: 'nofire',
+    sort: 5,
+    updatedAt: '2026-12-22 00:00:00'
+  },
+  {
     id: 'de-027',
     dictTypeId: 'dt-007',
     label: '报警屏蔽区',
     value: 'mask',
-    sort: 5,
+    sort: 6,
     updatedAt: '2026-05-21 10:00:00'
   },
   {
@@ -241,7 +249,7 @@ const dictEntriesSeed: DictEntryItem[] = [
     dictTypeId: 'dt-007',
     label: '核岛',
     value: 'nuclear',
-    sort: 6,
+    sort: 7,
     updatedAt: '2026-05-21 10:00:00'
   },
   {
@@ -249,7 +257,7 @@ const dictEntriesSeed: DictEntryItem[] = [
     dictTypeId: 'dt-007',
     label: '乏燃料水池',
     value: 'pool',
-    sort: 7,
+    sort: 8,
     updatedAt: '2026-05-21 10:00:00'
   },
   {
@@ -257,7 +265,7 @@ const dictEntriesSeed: DictEntryItem[] = [
     dictTypeId: 'dt-007',
     label: '试飞区',
     value: 'testflight',
-    sort: 8,
+    sort: 9,
     updatedAt: '2026-05-21 10:00:00'
   },
   {
@@ -265,7 +273,7 @@ const dictEntriesSeed: DictEntryItem[] = [
     dictTypeId: 'dt-007',
     label: '其他',
     value: 'other',
-    sort: 9,
+    sort: 10,
     updatedAt: '2026-05-21 10:00:00'
   },
   {
@@ -330,7 +338,7 @@ function cloneDictEntriesSeed(): DictEntryItem[] {
 let allTypes: DictTypeItem[] = cloneDictTypesSeed()
 let allEntries: DictEntryItem[] = cloneDictEntriesSeed()
 
-const DICT_STORE_VERSION = 3
+const DICT_STORE_VERSION = 4
 
 function ensureStoreVersion() {
   const g = globalThis as { __ladDictStoreVer?: number }

@@ -1,4 +1,4 @@
-import type { DeviceClass } from './types'
+import type { DeviceArchiveRangeFields, DeviceClass } from './types'
 
 export const DEVICE_CLASS_OPTIONS = [
   { label: '侦测类设备', value: 'detection' },
@@ -47,4 +47,73 @@ export function validateDeviceMaxDisposalSeconds(
     throw new Error(DEVICE_MAX_DISPOSAL_VALIDATION_MESSAGE)
   }
   return value
+}
+
+/** 设备类别能力范围的取值边界与建议默认值（原型口径）。 */
+export const DEVICE_RANGE_MIN_M = 1
+export const DEVICE_RANGE_MAX_M = 100000
+export const DEVICE_ANGLE_MIN_DEG = 1
+export const DEVICE_ANGLE_MAX_DEG = 360
+/** 反制范围张角为 360° 时表示全向设备。 */
+export const DEVICE_OMNI_ANGLE_DEG = 360
+
+export const DEVICE_RANGE_DEFAULTS = {
+  detectionRangeM: 5000,
+  countermeasureRangeM: 3000,
+  countermeasureAngleDeg: DEVICE_OMNI_ANGLE_DEG
+} as const
+
+export function isOmnidirectionalDevice(angleDeg?: number | null): boolean {
+  return angleDeg === DEVICE_OMNI_ANGLE_DEG
+}
+
+/** 按类别取默认能力范围，只返回该类别应有的字段。 */
+export function defaultRangeFieldsForClass(deviceClass: DeviceClass): DeviceArchiveRangeFields {
+  return deviceClass === 'detection'
+    ? { detectionRangeM: DEVICE_RANGE_DEFAULTS.detectionRangeM }
+    : {
+        countermeasureRangeM: DEVICE_RANGE_DEFAULTS.countermeasureRangeM,
+        countermeasureAngleDeg: DEVICE_RANGE_DEFAULTS.countermeasureAngleDeg
+      }
+}
+
+function isValidRangeM(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= DEVICE_RANGE_MIN_M &&
+    value <= DEVICE_RANGE_MAX_M
+  )
+}
+
+function isValidAngleDeg(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= DEVICE_ANGLE_MIN_DEG &&
+    value <= DEVICE_ANGLE_MAX_DEG
+  )
+}
+
+/** 归一化能力范围：丢弃不属于该类别的字段，非法值回落默认，保证存储与展示一致。 */
+export function normalizeDeviceRangeFields(
+  deviceClass: DeviceClass,
+  fields: DeviceArchiveRangeFields = {}
+): DeviceArchiveRangeFields {
+  const defaults = defaultRangeFieldsForClass(deviceClass)
+  if (deviceClass === 'detection') {
+    return {
+      detectionRangeM: isValidRangeM(fields.detectionRangeM)
+        ? fields.detectionRangeM
+        : defaults.detectionRangeM
+    }
+  }
+  return {
+    countermeasureRangeM: isValidRangeM(fields.countermeasureRangeM)
+      ? fields.countermeasureRangeM
+      : defaults.countermeasureRangeM,
+    countermeasureAngleDeg: isValidAngleDeg(fields.countermeasureAngleDeg)
+      ? fields.countermeasureAngleDeg
+      : defaults.countermeasureAngleDeg
+  }
 }

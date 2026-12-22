@@ -37,6 +37,13 @@ export const AREA_REGION_TYPE_META: Record<AreaRegionType, AreaRegionTypeMeta> =
     defaultAlarm: true,
     tagType: 'danger'
   },
+  nofire: {
+    label: '禁打区',
+    defaultClipPriority: 78,
+    defaultColor: 'rgba(178, 102, 214, 0.5)',
+    defaultAlarm: true,
+    tagType: 'danger'
+  },
   mask: {
     label: '报警屏蔽区',
     defaultClipPriority: 20,
@@ -85,6 +92,11 @@ export const AREA_SEARCH_COL = { span: 6 } as const
 
 export const CLIP_PRIORITY_MIN = 1
 export const CLIP_PRIORITY_MAX = 99
+
+/** 区域高度，单位 m。 */
+export const AREA_ALTITUDE_MIN = 0
+export const AREA_ALTITUDE_MAX = 10000
+export const AREA_ALTITUDE_DEFAULT = 100
 
 export function defaultColorForType(type: AreaRegionType): string {
   return AREA_REGION_TYPE_META[type].defaultColor

@@ -5,18 +5,47 @@ import { GIS_BASE_LAT, GIS_BASE_LNG } from './areaGisConstants'
 export const LNG_PER_PERCENT = 0.0008
 export const LAT_PER_PERCENT = 0.0006
 
+/** 基准纬度处的等距近似，用于示意坐标 ↔ 米制长度换算（示意几何，非测绘真值）。 */
+const METERS_PER_DEG_LAT = 111320
+const METERS_PER_DEG_LNG = METERS_PER_DEG_LAT * Math.cos((GIS_BASE_LAT * Math.PI) / 180)
+/** 1 示意单位对应的圆半径（米），与地图绘制半径共用。 */
+export const METERS_PER_PERCENT_RADIUS = 85
+
 export function percentToLatLng(x: number, y: number): [number, number] {
   const lng = GIS_BASE_LNG + (x - 50) * LNG_PER_PERCENT
   const lat = GIS_BASE_LAT - (y - 50) * LAT_PER_PERCENT
   return [lat, lng]
 }
 
+/** 经纬度 → 示意坐标，保留完整精度，供数值录入兜底使用。 */
+export function latLngToPercentExact(lat: number, lng: number): { x: number; y: number } {
+  return {
+    x: 50 + (lng - GIS_BASE_LNG) / LNG_PER_PERCENT,
+    y: 50 - (lat - GIS_BASE_LAT) / LAT_PER_PERCENT
+  }
+}
+
 export function latLngToPercent(lat: number, lng: number): { x: number; y: number } {
-  const x = 50 + (lng - GIS_BASE_LNG) / LNG_PER_PERCENT
-  const y = 50 - (lat - GIS_BASE_LAT) / LAT_PER_PERCENT
+  const { x, y } = latLngToPercentExact(lat, lng)
   return {
     x: Math.round(x * 10) / 10,
     y: Math.round(y * 10) / 10
+  }
+}
+
+/** 示意坐标增量 → 东西向/南北向实际长度（米）。 */
+export function percentDeltaToMeters(dx: number, dy: number) {
+  return {
+    eastWest: Math.abs(dx) * LNG_PER_PERCENT * METERS_PER_DEG_LNG,
+    northSouth: Math.abs(dy) * LAT_PER_PERCENT * METERS_PER_DEG_LAT
+  }
+}
+
+/** 东西向/南北向实际长度（米）→ 示意坐标增量，供数值录入反算。 */
+export function metersToPercentDelta(eastWest: number, northSouth: number) {
+  return {
+    dx: Math.abs(eastWest) / (LNG_PER_PERCENT * METERS_PER_DEG_LNG),
+    dy: Math.abs(northSouth) / (LAT_PER_PERCENT * METERS_PER_DEG_LAT)
   }
 }
 
@@ -29,7 +58,12 @@ export function latLngDeltaToPercentDelta(dLat: number, dLng: number): { dx: num
 }
 
 export function percentRadiusToMeters(r: number): number {
-  return Math.max(30, Math.round(r * 85))
+  return Math.max(30, Math.round(r * METERS_PER_PERCENT_RADIUS))
+}
+
+/** 半径（米）→ 示意半径，percentRadiusToMeters 的逆运算（r >= 1 时可逆）。 */
+export function metersToPercentRadius(meters: number): number {
+  return Math.max(1, meters / METERS_PER_PERCENT_RADIUS)
 }
 
 export function shapeToLatLngRing(shape: AreaShape): [number, number][] {

@@ -10,7 +10,6 @@ import {
   renderPreviewShape
 } from '../areaGisLeaflet'
 import { translateShape, updateShapeHandle } from '../areaGisShapeEdit'
-import { GIS_BASE_LAT, GIS_BASE_LNG } from '../areaGisConstants'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -236,6 +235,11 @@ function setMapDrawingMode(active: boolean) {
 function syncZones(fitBounds: boolean) {
   if (!map || !zoneLayer) return
   renderPaintItemsOnMap(map, zoneLayer, props.paintItems, { fitBounds })
+}
+
+/** 重新按当前叠加层自适应视野，供「显示其他区域」切换后查看全局分布。 */
+function fitZones() {
+  syncZones(true)
 }
 
 function syncPreview() {
@@ -496,7 +500,7 @@ onBeforeUnmount(() => {
   previewLayer = null
 })
 
-defineExpose({ finishPolygon, cancelPolygon })
+defineExpose({ finishPolygon, cancelPolygon, fitZones })
 </script>
 
 <template>
@@ -517,9 +521,6 @@ defineExpose({ finishPolygon, cancelPolygon })
     </p>
     <p v-else-if="mapReady && canEditShape()" class="area-gis-map__hint">
       拖拽图形平移位置；拖拽控制点调整形状
-    </p>
-    <p v-else-if="mapReady" class="area-gis-map__hint area-gis-map__hint--muted">
-      GeoQ 底图 · 中心 {{ GIS_BASE_LNG }}, {{ GIS_BASE_LAT }}
     </p>
   </section>
 </template>
@@ -562,13 +563,5 @@ defineExpose({ finishPolygon, cancelPolygon })
   border-radius: 4px;
   box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
   pointer-events: none;
-
-  &--muted {
-    color: var(--el-text-color-secondary);
-  }
-}
-
-:deep(.leaflet-control-attribution) {
-  font-size: 10px;
 }
 </style>

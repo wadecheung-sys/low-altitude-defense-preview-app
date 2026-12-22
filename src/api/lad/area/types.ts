@@ -4,6 +4,7 @@ export type AreaRegionType =
   | 'alert'
   | 'dispose'
   | 'nofly'
+  | 'nofire'
   | 'mask'
   | 'nuclear'
   | 'pool'
@@ -42,6 +43,8 @@ export interface AreaRegion {
   regionType: AreaRegionType
   /** 数值越大，地图叠加时越优先保留。 */
   clipPriority: number
+  /** 区域高度，单位 m。 */
+  altitude: number
   alarmEnabled: boolean
   color: string
   shapes: AreaShape[]
@@ -56,6 +59,8 @@ export interface AreaRegionSavePayload {
   parentId?: string | null
   regionType: AreaRegionType
   clipPriority: number
+  /** 区域高度，单位 m。 */
+  altitude?: number
   alarmEnabled?: boolean
   color: string
   shapes: AreaShape[]

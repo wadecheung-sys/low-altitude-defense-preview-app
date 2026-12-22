@@ -7,7 +7,11 @@ import {
   INTERNAL_PLACEHOLDER_DEVICES
 } from '@/constants/deviceCatalog'
 import type { DeviceCatalogEntry } from '@/constants/deviceCatalog'
-import { defaultDeviceClassForType, isValidDeviceClass } from './deviceSafety'
+import {
+  defaultDeviceClassForType,
+  isValidDeviceClass,
+  normalizeDeviceRangeFields
+} from './deviceSafety'
 import type {
   DeviceArchiveCategory,
   DeviceArchiveConfigurableItem,
@@ -16,6 +20,7 @@ import type {
   DeviceArchiveItem,
   DeviceArchiveListResult,
   DeviceArchiveQuery,
+  DeviceArchiveRangeFields,
   DeviceArchiveSavePayload
 } from './types'
 
@@ -184,7 +189,8 @@ function buildArchiveDetailExt(entry: DeviceCatalogEntry, archiveId: string) {
         : `${entry.deviceType}（${entry.model}）档案，规格摘自产品说明书。`,
     imageUrl: DEVICE_ARCHIVE_PLACEHOLDER,
     specifications: buildSpecifications(entry, archiveId),
-    configurableItems: buildConfigurableItems(entry, archiveId)
+    configurableItems: buildConfigurableItems(entry, archiveId),
+    ...normalizeDeviceRangeFields(defaultDeviceClassForType(entry.deviceType))
   }
 }
 
@@ -224,7 +230,7 @@ const detailExt: Record<
     attachments?: import('./types').DeviceArchiveAttachment[]
     specifications: DeviceArchiveIndicator[]
     configurableItems: DeviceArchiveConfigurableItem[]
-  }
+  } & DeviceArchiveRangeFields
 > = {}
 
 ALL_CATALOG_DEVICES.forEach((entry, index) => {
@@ -245,7 +251,8 @@ CAMERA_ARCHIVE_SEEDS.forEach((seed) => {
       ...item,
       id: `${seed.id}-spec-${index + 1}`
     })),
-    configurableItems: seed.detail.configurableItems ?? []
+    configurableItems: seed.detail.configurableItems ?? [],
+    ...normalizeDeviceRangeFields(seed.row.deviceClass)
   }
 })
 
@@ -294,14 +301,16 @@ export function buildDeviceArchiveDetail(row: DeviceArchiveItem): DeviceArchiveD
     remark: `${row.deviceType}档案，供部署、联动与维护使用。`,
     imageUrl: DEVICE_ARCHIVE_PLACEHOLDER,
     specifications: [],
-    configurableItems: []
+    configurableItems: [],
+    ...normalizeDeviceRangeFields(row.deviceClass)
   }
   if (!detailExt[row.id]) {
     detailExt[row.id] = {
       remark: ext.remark,
       imageUrl: ext.imageUrl,
       specifications: ext.specifications.map((i) => ({ ...i })),
-      configurableItems: ext.configurableItems.map((i) => ({ ...i }))
+      configurableItems: ext.configurableItems.map((i) => ({ ...i })),
+      ...normalizeDeviceRangeFields(row.deviceClass, ext)
     }
   }
   const cur = detailExt[row.id]!
@@ -311,7 +320,8 @@ export function buildDeviceArchiveDetail(row: DeviceArchiveItem): DeviceArchiveD
     imageUrl: cur.imageUrl,
     attachments: (cur.attachments ?? []).map((item) => ({ ...item })),
     specifications: cur.specifications.map((i) => ({ ...i })),
-    configurableItems: cur.configurableItems.map((i) => ({ ...i }))
+    configurableItems: cur.configurableItems.map((i) => ({ ...i })),
+    ...normalizeDeviceRangeFields(row.deviceClass, cur)
   }
 }
 
@@ -394,7 +404,8 @@ export function saveDeviceArchiveRecord(body: DeviceArchiveSavePayload): DeviceA
       imageUrl: body.imageUrl ?? detailExt[row.id]?.imageUrl ?? DEVICE_ARCHIVE_PLACEHOLDER,
       attachments: (body.attachments ?? []).map((item) => ({ ...item })),
       specifications: body.specifications.map((i) => ({ ...i })),
-      configurableItems: detailExt[row.id]?.configurableItems.map((i) => ({ ...i })) ?? []
+      configurableItems: detailExt[row.id]?.configurableItems.map((i) => ({ ...i })) ?? [],
+      ...normalizeDeviceRangeFields(body.deviceClass, body)
     }
     return row
   }
@@ -418,7 +429,8 @@ export function saveDeviceArchiveRecord(body: DeviceArchiveSavePayload): DeviceA
     imageUrl: body.imageUrl ?? DEVICE_ARCHIVE_PLACEHOLDER,
     attachments: (body.attachments ?? []).map((item) => ({ ...item })),
     specifications: body.specifications.map((i) => ({ ...i })),
-    configurableItems: []
+    configurableItems: [],
+    ...normalizeDeviceRangeFields(body.deviceClass, body)
   }
   return row
 }

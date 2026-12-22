@@ -8,6 +8,7 @@ import {
   shapeToLatLngRing
 } from './areaGisCoords'
 import { getShapeHandles } from './areaGisShapeEdit'
+import basemapUrl from '@/assets/area-basemap.jpg'
 import L from 'leaflet'
 
 /** 地图叠放：先绘低裁剪优先级，后绘高优先级（高优先级图形压住低优先级） */
@@ -35,12 +36,15 @@ export function renderPaintItemsOnMap(
 
   sorted.forEach((item) => {
     const { color, fillOpacity } = fillFromItem(item)
+    // 当前编辑区域强调显示，其他区域作为对照层弱化为虚线浅填充，避免遮挡绘制操作。
+    const isHighlight = !!item.highlight
     const style: L.PathOptions = {
       color,
       fillColor: color,
-      fillOpacity,
-      weight: 2,
-      opacity: 0.95
+      fillOpacity: isHighlight ? fillOpacity : Math.min(fillOpacity, 0.22),
+      weight: isHighlight ? 3 : 1.5,
+      opacity: isHighlight ? 1 : 0.75,
+      dashArray: isHighlight ? undefined : '5 4'
     }
 
     let layer: L.Layer | null = null
@@ -62,6 +66,13 @@ export function renderPaintItemsOnMap(
     }
 
     if (!layer) return
+    if (item.label) {
+      ;(layer as L.Path).bindTooltip?.(item.label, {
+        sticky: true,
+        direction: 'top',
+        opacity: 0.9
+      })
+    }
     layer.addTo(group)
     if ('getBounds' in layer && typeof layer.getBounds === 'function') {
       bounds.push(layer.getBounds())
@@ -196,33 +207,43 @@ export function renderEditableShape(
   })
 }
 
-/** 国内可访问的公开底图（GeoQ），无需 Key */
+/**
+ * 静态示意底图：一张本地高质量俯视城市影像，用 imageOverlay 铺在示意经纬度范围内。
+ * 不请求任何外部瓦片服务、无需 API Key、离线可用；缩放平移由 Leaflet 统一处理，
+ * 坐标系、绘制叠层与 fitZones() 完全沿用现有实现。
+ *
+ * bounds 按 percentToLatLng 换算，覆盖 seed 区域（0~100 示意单位）并留足余量；
+ * 纬度跨度按 Web Mercator 等像素比例取值，避免图片被明显拉伸。
+ */
+/**
+ * 底图覆盖范围（示意坐标）。x/y 跨度取 225/262，使纬度跨度 / cos(基准纬度) ≈ 经度跨度，
+ * 保证 1:1 影像在 Web Mercator 下不被拉伸。范围明显大于 seed 区域（0~100 单位），
+ * 配合 maxBounds 把视图限制在影像内，首屏与平移缩放都不会露出灰白背景。
+ */
+const BASEMAP_BOUNDS = L.latLngBounds(percentToLatLng(-65, 181), percentToLatLng(160, -81))
+
 export function createAreaGisMap(container: HTMLElement): {
   map: L.Map
   zoneLayer: L.LayerGroup
 } {
+  // 保证影像在最低 zoom 下也完整覆盖容器：按容器尺寸反推最小 zoom。
+  // 常规视口仍为 13（不改变 fitBounds 行为），超宽视口自动抬升，避免边缘露灰白。
+  const lngSpan = BASEMAP_BOUNDS.getEast() - BASEMAP_BOUNDS.getWest()
+  const coverPx = Math.max(container.clientWidth, container.clientHeight) * 1.1
+  const coverZoom = Math.ceil(Math.log2(coverPx / (lngSpan * (256 / 360))))
+  const minZoom = Math.min(15, Math.max(13, Number.isFinite(coverZoom) ? coverZoom : 13))
+
   const map = L.map(container, {
     zoomControl: true,
-    attributionControl: true
+    attributionControl: false,
+    minZoom,
+    // 限制过度放大：影像最多被拉伸约 2 倍，避免放大后出现马赛克
+    maxZoom: 15,
+    maxBounds: BASEMAP_BOUNDS,
+    maxBoundsViscosity: 1.0
   }).setView([GIS_BASE_LAT, GIS_BASE_LNG], 15)
 
-  const geoq = L.tileLayer(
-    'https://map.geoq.cn/ArcGIS/rest/services/ChinaOnlineCommunity/MapServer/tile/{z}/{y}/{x}',
-    {
-      maxZoom: 18,
-      attribution: 'GeoQ'
-    }
-  )
-  const carto = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-    maxZoom: 20,
-    subdomains: 'abcd',
-    attribution: '&copy; CARTO'
-  })
-
-  geoq.addTo(map)
-  geoq.on('tileerror', () => {
-    if (!map.hasLayer(carto)) carto.addTo(map)
-  })
+  L.imageOverlay(basemapUrl, BASEMAP_BOUNDS, { interactive: false }).addTo(map)
 
   const zoneLayer = L.layerGroup().addTo(map)
   return { map, zoneLayer }

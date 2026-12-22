@@ -8,16 +8,21 @@ import {
 import { cloneShapes } from '@/api/lad/area/areaStore'
 import type { AreaRegion, AreaRegionType, AreaShape, AreaShapeType } from '@/api/lad/area/types'
 import { buildAreaPaintItems, type RegionShapeRef } from './areaShapeGeometry'
+import { applyReadoutField, buildShapeReadout } from './areaShapeReadout'
 import AreaGisMap from './components/AreaGisMap.vue'
 import { BaseButton } from '@/components/Button'
 import { ContentDetailWrap } from '@/components/ContentDetailWrap'
 import {
+  AREA_ALTITUDE_DEFAULT,
+  AREA_ALTITUDE_MAX,
+  AREA_ALTITUDE_MIN,
   AREA_REGION_TYPE_OPTIONS,
   CLIP_PRIORITY_MAX,
   CLIP_PRIORITY_MIN,
   defaultAlarmForType,
   defaultClipPriorityForType,
-  defaultColorForType
+  defaultColorForType,
+  regionTypeLabel
 } from './areaConstants'
 import {
   ElForm,
@@ -30,7 +35,7 @@ import {
   ElSelect,
   ElColorPicker
 } from 'element-plus'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@/components/Icon'
 
@@ -55,29 +60,60 @@ const form = ref({
   parentId: null as string | null,
   regionType: 'warning' as AreaRegionType,
   clipPriority: 40,
+  altitude: AREA_ALTITUDE_DEFAULT,
   alarmEnabled: true,
   color: defaultColorForType('warning'),
   shapes: [] as AreaShape[]
 })
 
+const DRAFT_REGION_ID = '__draft__'
+
+/** 默认隐藏其他区域；开启后把已保存区域一并交给叠加渲染，恢复优先级镂空与空间对照。 */
+const showOtherRegions = ref(false)
+
+const otherRegions = computed(() => siteOptions.value.filter((site) => site.id !== recordId.value))
+
 const paintRegionRefs = computed<RegionShapeRef[]>(() => {
-  const draftId = recordId.value || '__draft__'
-  return [
+  const draftId = recordId.value || DRAFT_REGION_ID
+  const refs: RegionShapeRef[] = [
     {
       regionId: draftId,
+      label: form.value.name.trim() ? `当前区域：${form.value.name.trim()}` : '当前区域（草稿）',
       regionType: form.value.regionType,
       clipPriority: form.value.clipPriority,
       color: form.value.color,
       shapes: form.value.shapes.slice(0, 1)
     }
   ]
+  if (showOtherRegions.value) {
+    otherRegions.value.forEach((site) => {
+      refs.push({
+        regionId: site.id,
+        label: `${site.name}（${site.siteCode}）· ${regionTypeLabel(site.regionType)}`,
+        regionType: site.regionType,
+        clipPriority: site.clipPriority,
+        color: site.color,
+        shapes: site.shapes.slice(0, 1)
+      })
+    })
+  }
+  return refs
 })
 
 const canvasPaintItems = computed(() =>
   buildAreaPaintItems(paintRegionRefs.value, {
-    highlightRegionId: recordId.value || '__draft__'
+    highlightRegionId: recordId.value || DRAFT_REGION_ID
   })
 )
+
+/** 当前范围图形的绘制数据读数，随绘制/拖拽实时更新。 */
+const shapeReadout = computed(() => buildShapeReadout(form.value.shapes[0] ?? null))
+
+async function toggleOtherRegions() {
+  showOtherRegions.value = !showOtherRegions.value
+  await nextTick()
+  gisMapRef.value?.fitZones()
+}
 
 function resetFormForNew(type: AreaRegionType = 'warning') {
   recordId.value = ''
@@ -87,6 +123,7 @@ function resetFormForNew(type: AreaRegionType = 'warning') {
     parentId: null,
     regionType: type,
     clipPriority: defaultClipPriorityForType(type),
+    altitude: AREA_ALTITUDE_DEFAULT,
     alarmEnabled: defaultAlarmForType(type),
     color: defaultColorForType(type),
     shapes: []
@@ -101,6 +138,7 @@ function applyDetail(data: AreaRegion) {
     parentId: data.parentId,
     regionType: data.regionType,
     clipPriority: data.clipPriority,
+    altitude: data.altitude,
     alarmEnabled: data.alarmEnabled,
     color: data.color,
     shapes: cloneShapes(data.shapes.slice(0, 1))
@@ -170,6 +208,16 @@ function clearShapes() {
   form.value.shapes = []
 }
 
+/** 绘制数据数值录入兜底：反算示意坐标后写回图形，触发地图与读数重算。 */
+async function onReadoutFieldChange(key: string, value: number | null | undefined) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return
+  const shape = form.value.shapes[0]
+  if (!shape) return
+  form.value.shapes = [applyReadoutField(shape, key, value)]
+  await nextTick()
+  gisMapRef.value?.fitZones()
+}
+
 function goList() {
   push('/lad/area/list')
 }
@@ -196,6 +244,7 @@ async function saveRegion() {
       parentId: form.value.parentId,
       regionType: form.value.regionType,
       clipPriority: form.value.clipPriority,
+      altitude: form.value.altitude,
       alarmEnabled: form.value.alarmEnabled,
       color: form.value.color,
       shapes: cloneShapes(form.value.shapes.slice(0, 1))
@@ -291,6 +340,16 @@ watch(
               />
             </ElSelect>
           </ElFormItem>
+          <ElFormItem label="区域高度（m）" required>
+            <ElInputNumber
+              v-model="form.altitude"
+              :min="AREA_ALTITUDE_MIN"
+              :max="AREA_ALTITUDE_MAX"
+              :step="10"
+              class="w-100%"
+            />
+            <p class="area-field-tip"> 区域的管控高度上限，单位 m。 </p>
+          </ElFormItem>
           <ElFormItem label="区域优先级" required>
             <ElInputNumber
               v-model="form.clipPriority"
@@ -353,11 +412,53 @@ watch(
             <BaseButton @click="clearShapes">清空图形</BaseButton>
           </div>
         </ElForm>
+
+        <section class="area-readout" aria-label="绘制数据">
+          <div class="area-edit-panel__title">绘制数据</div>
+          <p v-if="!shapeReadout" class="area-readout__empty">
+            尚未绘制范围图形。选择上方工具并在右侧地图绘制后，此处可查看并精确录入坐标与尺寸。
+          </p>
+          <template v-else>
+            <div class="area-readout__row">
+              <span class="area-readout__label">图形类型</span>
+              <span class="area-readout__value">{{ shapeReadout.typeLabel }}</span>
+            </div>
+            <div class="area-readout__fields">
+              <div v-for="f in shapeReadout.fields" :key="f.key" class="area-readout__field">
+                <span class="area-readout__label">{{ f.label }}</span>
+                <div class="area-readout__control">
+                  <ElInputNumber
+                    :model-value="f.value"
+                    :min="f.min"
+                    :max="f.max"
+                    :precision="f.precision"
+                    :step="f.step"
+                    :controls="false"
+                    size="small"
+                    class="w-100%"
+                    @change="onReadoutFieldChange(f.key, $event)"
+                  />
+                  <span class="area-readout__unit">{{ f.unit }}</span>
+                </div>
+              </div>
+            </div>
+          </template>
+        </section>
       </aside>
 
       <section class="area-edit-map-pane">
         <div class="area-edit-map-head">
           <span class="area-edit-panel__title">范围绘制</span>
+          <div class="area-edit-map-actions">
+            <BaseButton
+              :type="showOtherRegions ? 'primary' : 'default'"
+              size="small"
+              @click="toggleOtherRegions"
+            >
+              <Icon :icon="showOtherRegions ? 'vi-ep:hide' : 'vi-ep:view'" :size="14" />
+              {{ showOtherRegions ? '隐藏其他区域' : '显示其他区域' }}
+            </BaseButton>
+          </div>
         </div>
         <AreaGisMap
           ref="gisMapRef"
@@ -378,13 +479,15 @@ watch(
   display: flex;
   gap: 16px;
   align-items: stretch;
-  min-height: calc(100vh - 220px);
+  height: calc(100vh - 220px);
+  min-height: 520px;
 }
 
 .area-edit-sidebar {
   flex: 0 0 320px;
   width: 320px;
   padding: 14px 16px;
+  overflow-y: auto;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--el-border-radius-base);
@@ -422,10 +525,22 @@ watch(
   margin-bottom: 12px;
 }
 
+.area-edit-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 .area-edit-map-pane :deep(.area-gis-map) {
   flex: 1;
   width: 100%;
-  min-height: 520px;
+  height: auto;
+  min-height: 0;
+}
+
+.area-edit-map-pane :deep(.area-gis-map__container) {
+  min-height: 0;
 }
 
 .area-field-tip {
@@ -514,14 +629,82 @@ watch(
   margin-bottom: 14px;
 }
 
+.area-readout {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--el-border-color);
+}
+
+.area-readout__empty {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+
+.area-readout__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.area-readout__label {
+  flex-shrink: 0;
+  color: var(--el-text-color-secondary);
+}
+
+.area-readout__value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  word-break: break-all;
+  color: var(--el-text-color-primary);
+}
+
+.area-readout__fields {
+  max-height: 300px;
+  margin-top: 10px;
+  overflow-y: auto;
+}
+
+.area-readout__field {
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--el-border-color-lighter);
+}
+
+.area-readout__field .area-readout__label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.area-readout__control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.area-readout__unit {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
 @media (max-width: 1100px) {
   .area-edit-layout {
     flex-direction: column;
+    height: auto;
   }
 
   .area-edit-sidebar {
     flex: none;
     width: 100%;
+    overflow-y: visible;
+  }
+
+  .area-edit-map-pane :deep(.area-gis-map) {
+    height: 520px;
   }
 }
 </style>
