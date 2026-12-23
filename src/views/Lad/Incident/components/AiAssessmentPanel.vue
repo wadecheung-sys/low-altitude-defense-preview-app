@@ -77,7 +77,7 @@ watch(() => props.targetId, loadRecords)
         <span class="ai-assessment__model">{{ modelName }}</span>
       </div>
       <div>
-        <ElButton size="small" type="primary" @click="runVisible = true">运行智能研判</ElButton>
+        <ElButton size="small" type="primary" @click="runVisible = true">试运行研判</ElButton>
         <ElButton size="small" class="ml-8px" @click="push('/lad/ai/inferences')">
           查看研判记录
         </ElButton>
@@ -133,7 +133,10 @@ watch(() => props.targetId, loadRecords)
     <AiInferenceRunDialog
       v-if="runVisible"
       v-model="runVisible"
-      default-app-id="ai-app-03"
+      source="incident"
+      app-id="ai-app-03"
+      :target-id="props.targetId"
+      :event-id="props.eventId"
       @success="loadRecords"
     />
   </div>

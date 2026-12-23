@@ -81,6 +81,10 @@ export function runAiInferenceApi(data: AiRunInput): Promise<IResponse<AiRunResu
   return local(runAiInference(data))
 }
 
+export { AI_CUSTOM_SCENARIO_ID, aiScenarioOptions, getAiScenarioPreset } from './aiScenarios'
+
+export type { AiScenarioPreset } from './aiScenarios'
+
 export type {
   AiAppItem,
   AiEvidenceItem,

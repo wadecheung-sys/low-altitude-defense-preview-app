@@ -103,6 +103,8 @@ export interface AiRunInput {
   appId: string
   targetId?: string
   eventId?: string
+  /** 预设场景 ID；选中自定义场景时不传，改用 scenario 文本 */
+  scenarioId?: string
   scenario?: string
 }
 

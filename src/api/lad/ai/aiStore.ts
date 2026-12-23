@@ -1,4 +1,5 @@
 import { AI_APP_SEED, AI_INFERENCE_SEED, AI_MODEL_SEED } from './aiSeed'
+import { getAiScenarioPreset } from './aiScenarios'
 import type {
   AiAppItem,
   AiEvidenceItem,
@@ -190,12 +191,18 @@ export function runAiInference(input: AiRunInput): AiRunResult | undefined {
     { title: '结论生成', detail: '生成结论、置信度与证据链，写入研判记录等待人工复核', costMs: 19 }
   ]
   const latencyMs = steps.reduce((sum, step) => sum + step.costMs, 0)
-  const evidence = buildEvidence(app, targetId)
-  const confidence = Number(Math.min(99.2, app.confidence + (Math.random() * 2 - 0.8)).toFixed(1))
+  const preset = getAiScenarioPreset(app.id, input.scenarioId)
+  const evidence = preset?.evidence || buildEvidence(app, targetId)
+  const confidence = Number(
+    Math.min(99.2, (preset?.confidence ?? app.confidence) + (Math.random() * 1.2 - 0.5)).toFixed(1)
+  )
   const inferredAt = nowText()
   inferenceSeq += 1
   const inferenceId = `ai-inf-${String(inferenceSeq).padStart(4, '0')}`
-  const conclusion = CONCLUSION_TEMPLATES[app.id] || '完成智能研判，输出结论与证据链'
+  const conclusion =
+    preset?.conclusion || CONCLUSION_TEMPLATES[app.id] || '完成智能研判，输出结论与证据链'
+  const inputSummary =
+    preset?.inputSummary || input.scenario?.trim() || `自定义场景：${app.inputContract}`
   inferences.unshift({
     id: inferenceId,
     inferredAt,
@@ -204,7 +211,7 @@ export function runAiInference(input: AiRunInput): AiRunResult | undefined {
     appId: app.id,
     appName: app.appName,
     modelName: app.modelName,
-    inputSummary: input.scenario?.trim() || app.inputContract,
+    inputSummary,
     conclusion,
     confidence,
     latencyMs,

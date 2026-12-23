@@ -26,6 +26,7 @@ const searchParams = ref<Recordable>({})
 const detailVisible = ref(false)
 const detailApp = ref<AiAppItem | null>(null)
 const runVisible = ref(false)
+const runSource = ref<'toolbar' | 'app'>('toolbar')
 const runAppId = ref<string>()
 const togglingId = ref<string | null>(null)
 const overview = ref<AiOverview | null>(null)
@@ -53,6 +54,7 @@ const openDetail = (row: AiAppItem) => {
 }
 
 const openRun = (row?: AiAppItem) => {
+  runSource.value = row ? 'app' : 'toolbar'
   runAppId.value = row?.id
   runVisible.value = true
 }
@@ -323,7 +325,8 @@ onMounted(loadOverview)
     <AiInferenceRunDialog
       v-if="runVisible"
       v-model="runVisible"
-      :default-app-id="runAppId"
+      :source="runSource"
+      :app-id="runAppId"
       @success="refresh"
     />
   </ContentWrap>

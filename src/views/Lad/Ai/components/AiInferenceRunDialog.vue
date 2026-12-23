@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   ElAlert,
   ElButton,
@@ -17,13 +17,30 @@ import {
   ElSteps,
   ElTag
 } from 'element-plus'
-import { getAiAppListApi, runAiInferenceApi } from '@/api/lad/ai'
+import {
+  AI_CUSTOM_SCENARIO_ID,
+  aiScenarioOptions,
+  getAiAppListApi,
+  getAiScenarioPreset,
+  runAiInferenceApi
+} from '@/api/lad/ai'
 import type { AiAppItem, AiRunResult } from '@/api/lad/ai'
 import { AI_RUN_STEP_TITLES } from '../aiConstants'
 
+type RunSource = 'toolbar' | 'app' | 'incident'
+
+/**
+ * 试运行弹窗按入口收敛参数：
+ * toolbar  = 自由试运行，应用可选；
+ * app      = 由目录行内「试运行」进入，应用锁定；
+ * incident = 由事件详情进入，应用与当前事件目标/事件 ID 均锁定。
+ */
 const props = defineProps<{
   modelValue: boolean
-  defaultAppId?: string
+  source?: RunSource
+  appId?: string
+  targetId?: string
+  eventId?: string
 }>()
 
 const emit = defineEmits<{
@@ -41,11 +58,35 @@ const running = ref(false)
 const activeStep = ref(0)
 const result = ref<AiRunResult | null>(null)
 const stepHint = ref('')
+const scenarioOptions = ref<{ label: string; value: string }[]>([])
 const form = reactive({
   appId: '',
   targetId: 'UAV-20261223-0031',
   eventId: 'EVT-20261223-0031',
+  scenarioId: '',
   scenario: ''
+})
+
+const lockedApp = computed(() => props.source !== 'toolbar' && !!props.appId)
+const lockContext = computed(() => props.source === 'incident')
+const currentApp = computed(() => apps.value.find((item) => item.id === form.appId))
+const customScenario = computed(() => form.scenarioId === AI_CUSTOM_SCENARIO_ID)
+const selectedScenarioSummary = computed(
+  () => getAiScenarioPreset(form.appId, form.scenarioId)?.inputSummary || '按应用默认输入契约'
+)
+
+const dialogTitle = computed(() =>
+  lockedApp.value && currentApp.value
+    ? `智能研判试运行 · ${currentApp.value.appName}`
+    : '智能研判 · 试运行'
+)
+
+const sourceHint = computed(() => {
+  if (props.source === 'incident')
+    return '目标与事件沿用当前事件，应用固定为威胁等级智能评估；仅需选择研判场景。'
+  if (props.source === 'app')
+    return '应用由列表指定，本次试运行不可切换；请指定目标、事件与研判场景。'
+  return '自由试运行：可选择任一已启用应用，并指定目标、事件与研判场景。'
 })
 
 const STEP_HINTS = [
@@ -55,16 +96,30 @@ const STEP_HINTS = [
   '生成结论、置信度与证据链，写入研判记录…'
 ]
 
+function resetScenario() {
+  scenarioOptions.value = aiScenarioOptions(form.appId)
+  form.scenarioId = scenarioOptions.value[0]?.value || AI_CUSTOM_SCENARIO_ID
+  form.scenario = ''
+}
+
 async function loadApps() {
   const res = await getAiAppListApi({ pageIndex: 1, pageSize: 100, status: '运行中' })
   apps.value = res.data.list
-  if (!form.appId) {
-    form.appId =
-      props.defaultAppId && apps.value.some((item) => item.id === props.defaultAppId)
-        ? props.defaultAppId
-        : apps.value[0]?.id || ''
-  }
+  form.appId =
+    props.appId && apps.value.some((item) => item.id === props.appId)
+      ? props.appId
+      : apps.value[0]?.id || ''
+  form.targetId = props.targetId?.trim() || 'UAV-20261223-0031'
+  form.eventId = props.eventId?.trim() || 'EVT-20261223-0031'
+  resetScenario()
 }
+
+watch(
+  () => form.appId,
+  () => {
+    if (!running.value) resetScenario()
+  }
+)
 
 const delay = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
@@ -85,13 +140,14 @@ async function start() {
     appId: form.appId,
     targetId: form.targetId,
     eventId: form.eventId,
-    scenario: form.scenario
+    scenarioId: customScenario.value ? undefined : form.scenarioId,
+    scenario: customScenario.value ? form.scenario : undefined
   })
   result.value = res.data || null
   activeStep.value = AI_RUN_STEP_TITLES.length
   running.value = false
   if (result.value) {
-    ElMessage.success('智能研判完成，结论已写入研判记录')
+    ElMessage.success('试运行完成，结论已写入研判记录')
     emit('success')
   }
 }
@@ -109,34 +165,65 @@ onMounted(loadApps)
 <template>
   <ElDialog
     v-model="visible"
-    title="智能研判 · 运行"
+    :title="dialogTitle"
     width="820px"
     :close-on-click-modal="false"
     @closed="reset"
   >
+    <ElAlert type="info" :closable="false" show-icon :title="sourceHint" class="ai-run-hint" />
+
     <ElForm label-width="96px" class="ai-run-form">
       <ElFormItem label="智能应用">
-        <ElSelect v-model="form.appId" filterable placeholder="请选择智能应用" :disabled="running">
-          <ElOption v-for="app in apps" :key="app.id" :label="app.appName" :value="app.id" />
-        </ElSelect>
-        <span class="ai-run-form__hint"
-          >调用 {{ apps.find((a) => a.id === form.appId)?.modelName || '—' }}</span
-        >
+        <div v-if="lockedApp" class="ai-run-form__locked">
+          <ElTag type="primary" effect="light">{{ currentApp?.appName }}</ElTag>
+          <span>调用 {{ currentApp?.modelName || '—' }} {{ currentApp?.version || '' }}</span>
+        </div>
+        <template v-else>
+          <ElSelect
+            v-model="form.appId"
+            filterable
+            placeholder="请选择智能应用"
+            :disabled="running"
+          >
+            <ElOption v-for="app in apps" :key="app.id" :label="app.appName" :value="app.id" />
+          </ElSelect>
+          <span class="ai-run-form__hint">调用 {{ currentApp?.modelName || '—' }}</span>
+        </template>
       </ElFormItem>
       <ElFormItem label="目标ID">
-        <ElInput v-model="form.targetId" clearable :disabled="running" />
+        <ElInput v-model="form.targetId" clearable :disabled="running || lockContext" />
+        <span v-if="lockContext" class="ai-run-form__hint">沿用当前事件</span>
       </ElFormItem>
       <ElFormItem label="事件ID">
-        <ElInput v-model="form.eventId" clearable :disabled="running" />
+        <ElInput v-model="form.eventId" clearable :disabled="running || lockContext" />
+        <span v-if="lockContext" class="ai-run-form__hint">沿用当前事件</span>
       </ElFormItem>
       <ElFormItem label="研判场景">
+        <ElSelect
+          v-model="form.scenarioId"
+          placeholder="选择输入上下文"
+          :disabled="running"
+          style="width: 100%"
+        >
+          <ElOption
+            v-for="opt in scenarioOptions"
+            :key="opt.value"
+            :label="opt.label"
+            :value="opt.value"
+          />
+        </ElSelect>
+      </ElFormItem>
+      <ElFormItem v-if="customScenario" label="场景描述">
         <ElInput
           v-model="form.scenario"
           type="textarea"
           :rows="2"
-          placeholder="可选，留空则使用应用默认输入契约"
+          placeholder="填写本次推理的输入上下文，如观测源、区域类型、气象、设备状态"
           :disabled="running"
         />
+      </ElFormItem>
+      <ElFormItem v-else label="输入摘要">
+        <span class="ai-run-form__hint">{{ selectedScenarioSummary }}</span>
       </ElFormItem>
     </ElForm>
 
@@ -187,18 +274,30 @@ onMounted(loadApps)
     <template #footer>
       <ElButton @click="visible = false">关闭</ElButton>
       <ElButton type="primary" :loading="running" @click="start">
-        {{ result ? '重新研判' : '开始研判' }}
+        {{ result ? '重新试运行' : '开始试运行' }}
       </ElButton>
     </template>
   </ElDialog>
 </template>
 
 <style scoped lang="less">
+.ai-run-hint {
+  margin-bottom: 16px;
+}
+
 .ai-run-form {
   &__hint {
     margin-left: 12px;
     color: var(--el-text-color-secondary);
     font-size: 12px;
+  }
+
+  &__locked {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--el-text-color-regular);
+    font-size: 13px;
   }
 }
 
