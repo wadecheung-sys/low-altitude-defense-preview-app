@@ -179,7 +179,12 @@ const crudSchemas = reactive<CrudSchema[]>([
       slots: {
         default: ({ row }: { row: AiInferenceItem }) => (
           <div class="ai-cell-confidence">
-            <ElProgress percentage={row.confidence} stroke-width={8} color="#409eff" />
+            <ElProgress
+              percentage={row.confidence}
+              stroke-width={8}
+              color="#409eff"
+              show-text={false}
+            />
             <span>{`${row.confidence}%`}</span>
           </div>
         )

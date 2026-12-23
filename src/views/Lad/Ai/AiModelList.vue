@@ -133,7 +133,12 @@ const crudSchemas = reactive<CrudSchema[]>([
       slots: {
         default: ({ row }: { row: AiModelItem }) => (
           <div class="ai-cell-confidence">
-            <ElProgress percentage={row.accuracy} stroke-width={8} color="#67c23a" />
+            <ElProgress
+              percentage={row.accuracy}
+              stroke-width={8}
+              color="#67c23a"
+              show-text={false}
+            />
             <span>{`${row.accuracy}%`}</span>
           </div>
         )
