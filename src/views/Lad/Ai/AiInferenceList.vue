@@ -1,0 +1,345 @@
+<script setup lang="tsx">
+import { onMounted, reactive, ref, unref } from 'vue'
+import {
+  ElAlert,
+  ElDescriptions,
+  ElDescriptionsItem,
+  ElDrawer,
+  ElProgress,
+  ElTag
+} from 'element-plus'
+import { ContentWrap } from '@/components/ContentWrap'
+import { Search } from '@/components/Search'
+import { Table } from '@/components/Table'
+import { BaseButton } from '@/components/Button'
+import { useTable } from '@/hooks/web/useTable'
+import { CrudSchema, useCrudSchemas } from '@/hooks/web/useCrudSchemas'
+import { getAiAppListApi, getAiInferenceListApi } from '@/api/lad/ai'
+import type { AiInferenceItem } from '@/api/lad/ai'
+import { AI_SEARCH_COL, UI, aiAppOptions, aiReviewOptions, reviewTagType } from './aiConstants'
+import { allOption } from '../shared/ladOptionConstants'
+
+defineOptions({ name: 'LadAiInferenceList' })
+
+const searchParams = ref<Recordable>({})
+const drawerVisible = ref(false)
+const activeRow = ref<AiInferenceItem | null>(null)
+const appOptions = ref(allOption.value ? [allOption] : [])
+
+const setSearchParams = (params: Recordable) => {
+  const range = params.timeRange as string[] | undefined
+  searchParams.value = {
+    keyword: params.keyword?.trim() || undefined,
+    appId: !params.appId || params.appId === allOption.value ? undefined : params.appId,
+    reviewStatus:
+      !params.reviewStatus || params.reviewStatus === allOption.value
+        ? undefined
+        : params.reviewStatus,
+    startTime: range?.[0],
+    endTime: range?.[1]
+  }
+  currentPage.value = 1
+  getList()
+}
+
+const openDetail = (row: AiInferenceItem) => {
+  activeRow.value = row
+  drawerVisible.value = true
+}
+
+const { tableRegister, tableState, tableMethods } = useTable({
+  fetchDataApi: async () => {
+    const { currentPage, pageSize } = tableState
+    const res = await getAiInferenceListApi({
+      pageIndex: unref(currentPage),
+      pageSize: unref(pageSize),
+      ...unref(searchParams)
+    })
+    return { list: res?.data?.list ?? [], total: res?.data?.total ?? 0 }
+  }
+})
+
+const { loading, dataList, total, currentPage, pageSize } = tableState
+const { getList } = tableMethods
+
+const crudSchemas = reactive<CrudSchema[]>([
+  { field: 'index', label: '序号', type: 'index', width: '70px', search: { hidden: true } },
+  {
+    field: 'keyword',
+    label: '目标/结论关键词',
+    search: {
+      component: 'Input',
+      colProps: AI_SEARCH_COL,
+      componentProps: {
+        clearable: true,
+        placeholder: '目标ID / 事件ID / 结论关键词',
+        style: { width: '100%' }
+      }
+    },
+    table: { hidden: true }
+  },
+  {
+    field: 'appId',
+    label: '调用应用',
+    search: {
+      component: 'Select',
+      colProps: AI_SEARCH_COL,
+      componentProps: {
+        options: appOptions,
+        clearable: true,
+        filterable: true,
+        placeholder: '全部',
+        style: { width: '100%' }
+      }
+    },
+    table: { hidden: true }
+  },
+  {
+    field: 'reviewStatus',
+    label: UI.reviewStatus,
+    search: {
+      component: 'Select',
+      colProps: AI_SEARCH_COL,
+      componentProps: {
+        options: aiReviewOptions,
+        clearable: true,
+        placeholder: '全部',
+        style: { width: '100%' }
+      }
+    },
+    table: {
+      width: 110,
+      slots: {
+        default: ({ row }: { row: AiInferenceItem }) => (
+          <ElTag size="small" effect="light" type={reviewTagType(row.reviewStatus)}>
+            {row.reviewStatus}
+          </ElTag>
+        )
+      }
+    }
+  },
+  {
+    field: 'timeRange',
+    label: '研判时间',
+    search: {
+      component: 'DatePicker',
+      colProps: AI_SEARCH_COL,
+      componentProps: {
+        type: 'datetimerange',
+        valueFormat: 'YYYY-MM-DD HH:mm:ss',
+        startPlaceholder: '开始时间',
+        endPlaceholder: '结束时间',
+        style: { width: '100%' }
+      }
+    },
+    table: { hidden: true }
+  },
+  {
+    field: 'inferredAt',
+    label: UI.inferredAt,
+    search: { hidden: true },
+    table: { width: 170 }
+  },
+  {
+    field: 'targetId',
+    label: UI.targetId,
+    search: { hidden: true },
+    table: { width: 170, showOverflowTooltip: true }
+  },
+  {
+    field: 'eventId',
+    label: UI.eventId,
+    search: { hidden: true },
+    table: { width: 170, showOverflowTooltip: true }
+  },
+  {
+    field: 'appName',
+    label: '调用应用',
+    search: { hidden: true },
+    table: { minWidth: 160, showOverflowTooltip: true }
+  },
+  {
+    field: 'modelName',
+    label: '推理模型',
+    search: { hidden: true },
+    table: { minWidth: 190, showOverflowTooltip: true }
+  },
+  {
+    field: 'conclusion',
+    label: UI.conclusion,
+    search: { hidden: true },
+    table: { minWidth: 340, showOverflowTooltip: true }
+  },
+  {
+    field: 'confidence',
+    label: UI.confidence,
+    search: { hidden: true },
+    table: {
+      width: 150,
+      slots: {
+        default: ({ row }: { row: AiInferenceItem }) => (
+          <div class="ai-cell-confidence">
+            <ElProgress percentage={row.confidence} stroke-width={8} color="#409eff" />
+            <span>{`${row.confidence}%`}</span>
+          </div>
+        )
+      }
+    }
+  },
+  {
+    field: 'latencyMs',
+    label: UI.latency,
+    search: { hidden: true },
+    table: {
+      width: 100,
+      slots: { default: ({ row }: { row: AiInferenceItem }) => `${row.latencyMs} ms` }
+    }
+  },
+  {
+    field: 'action',
+    label: '操作',
+    search: { hidden: true },
+    table: {
+      width: 100,
+      fixed: 'right',
+      slots: {
+        default: ({ row }: { row: AiInferenceItem }) => (
+          <BaseButton type="success" onClick={() => openDetail(row)}>
+            详情
+          </BaseButton>
+        )
+      }
+    }
+  }
+])
+
+const { allSchemas } = useCrudSchemas(crudSchemas)
+
+onMounted(async () => {
+  const res = await getAiAppListApi({ pageIndex: 1, pageSize: 100 })
+  appOptions.value = aiAppOptions(res.data.list)
+})
+</script>
+
+<template>
+  <ContentWrap>
+    <Search :schema="allSchemas.searchSchema" @search="setSearchParams" @reset="setSearchParams" />
+    <div class="mb-10px">
+      <BaseButton @click="getList">{{ UI.refresh }}</BaseButton>
+    </div>
+    <Table
+      v-model:currentPage="currentPage"
+      v-model:pageSize="pageSize"
+      :columns="allSchemas.tableColumns"
+      :data="dataList"
+      :loading="loading"
+      :pagination="{ total }"
+      @register="tableRegister"
+    />
+
+    <ElDrawer v-model="drawerVisible" title="智能研判记录详情" size="620px">
+      <template v-if="activeRow">
+        <ElAlert type="success" :closable="false" show-icon title="AI 研判结论">
+          <p class="ai-inf-detail__conclusion">{{ activeRow.conclusion }}</p>
+        </ElAlert>
+        <div class="ai-inf-detail__confidence">
+          <span>结论置信度</span>
+          <ElProgress :percentage="activeRow.confidence" :stroke-width="10" />
+          <strong>{{ activeRow.confidence }}%</strong>
+        </div>
+        <ElDescriptions :column="1" border size="small">
+          <ElDescriptionsItem label="研判时间">{{ activeRow.inferredAt }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="目标ID">{{ activeRow.targetId }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="事件ID">{{ activeRow.eventId }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="调用应用">{{ activeRow.appName }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="推理模型">{{ activeRow.modelName }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="推理耗时">{{ activeRow.latencyMs }} ms</ElDescriptionsItem>
+          <ElDescriptionsItem label="输入摘要">{{ activeRow.inputSummary }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="人工复核">
+            <ElTag size="small" effect="light" :type="reviewTagType(activeRow.reviewStatus)">
+              {{ activeRow.reviewStatus }}
+            </ElTag>
+          </ElDescriptionsItem>
+          <ElDescriptionsItem v-if="activeRow.reviewer" label="复核人">{{
+            activeRow.reviewer
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem v-if="activeRow.reviewedAt" label="复核时间">{{
+            activeRow.reviewedAt
+          }}</ElDescriptionsItem>
+        </ElDescriptions>
+
+        <div class="ai-inf-detail__evidence">
+          <div class="ai-inf-detail__title">证据链（{{ activeRow.evidence.length }} 项）</div>
+          <div v-for="item in activeRow.evidence" :key="item.label" class="ai-inf-detail__row">
+            <span class="ai-inf-detail__label">{{ item.label }}</span>
+            <span class="ai-inf-detail__value">{{ item.value }}</span>
+            <span class="ai-inf-detail__source">{{ item.source }}</span>
+          </div>
+        </div>
+      </template>
+    </ElDrawer>
+  </ContentWrap>
+</template>
+
+<style scoped lang="less">
+.ai-inf-detail {
+  &__conclusion {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  &__confidence {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 16px 0;
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+
+    :deep(.el-progress) {
+      flex: 1;
+    }
+  }
+
+  &__title {
+    margin: 18px 0 8px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  &__row {
+    display: flex;
+    gap: 12px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    font-size: 12px;
+  }
+
+  &__label {
+    width: 110px;
+    flex-shrink: 0;
+    color: var(--el-text-color-secondary);
+  }
+
+  &__value {
+    flex: 1;
+    color: var(--el-text-color-regular);
+  }
+
+  &__source {
+    color: var(--el-text-color-secondary);
+  }
+}
+
+:deep(.ai-cell-confidence) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+
+  .el-progress {
+    flex: 1;
+  }
+}
+</style>

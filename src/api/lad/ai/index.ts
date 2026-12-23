@@ -1,0 +1,93 @@
+import { SUCCESS_CODE } from '@/constants'
+import {
+  getAiAppById,
+  getAiInferenceById,
+  getAiModelById,
+  getAiOverview,
+  queryAiApps,
+  queryAiInferences,
+  queryAiModels,
+  runAiInference,
+  toggleAiApp
+} from './aiStore'
+import type {
+  AiAppItem,
+  AiInferenceItem,
+  AiListResult,
+  AiModelItem,
+  AiOverview,
+  AiQuery,
+  AiRunInput,
+  AiRunResult
+} from './types'
+
+/**
+ * AI 智能应用演示态接口：直接返回本地内存数据源，不发起网络请求、不依赖算法服务。
+ * 与既有 `/mock/lad/*` 接口保持相同的 IResponse 形状，便于页面复用 useTable。
+ */
+
+function wrap<T>(data: T): IResponse<T> {
+  return { code: SUCCESS_CODE, data } as IResponse<T>
+}
+
+function local<T>(data: T): Promise<IResponse<T>> {
+  return Promise.resolve(wrap(data))
+}
+
+export function getAiAppListApi(params: AiQuery): Promise<IResponse<AiListResult<AiAppItem>>> {
+  return local(queryAiApps(params))
+}
+
+export function getAiAppDetailApi(params: {
+  id: string
+}): Promise<IResponse<AiAppItem | undefined>> {
+  return local(getAiAppById(params.id))
+}
+
+export function toggleAiAppApi(data: {
+  id: string
+  enabled: boolean
+}): Promise<IResponse<{ success: boolean }>> {
+  return local({ success: toggleAiApp(data.id, data.enabled) })
+}
+
+export function getAiModelListApi(params: AiQuery): Promise<IResponse<AiListResult<AiModelItem>>> {
+  return local(queryAiModels(params))
+}
+
+export function getAiModelDetailApi(params: {
+  id: string
+}): Promise<IResponse<AiModelItem | undefined>> {
+  return local(getAiModelById(params.id))
+}
+
+export function getAiInferenceListApi(
+  params: AiQuery
+): Promise<IResponse<AiListResult<AiInferenceItem>>> {
+  return local(queryAiInferences(params))
+}
+
+export function getAiInferenceDetailApi(params: {
+  id: string
+}): Promise<IResponse<AiInferenceItem | undefined>> {
+  return local(getAiInferenceById(params.id))
+}
+
+export function getAiOverviewApi(): Promise<IResponse<AiOverview>> {
+  return local(getAiOverview())
+}
+
+export function runAiInferenceApi(data: AiRunInput): Promise<IResponse<AiRunResult | undefined>> {
+  return local(runAiInference(data))
+}
+
+export type {
+  AiAppItem,
+  AiEvidenceItem,
+  AiInferenceItem,
+  AiModelItem,
+  AiOverview,
+  AiQuery,
+  AiRunResult,
+  AiRunStep
+} from './types'

@@ -13,6 +13,7 @@ import type { PlanStrategy } from '@/api/lad/plan/types'
 import PlanFormDialog from './components/PlanFormDialog.vue'
 import PlanDetailDialog from './components/PlanDetailDialog.vue'
 import PlanSimulateDialog from './components/PlanSimulateDialog.vue'
+import AiPlanRecommendDialog from './components/AiPlanRecommendDialog.vue'
 import { PLAN_SEARCH_COL, UI } from './planConstants'
 import { allOption } from '../shared/ladOptionConstants'
 
@@ -25,6 +26,7 @@ const formRow = ref<PlanStrategy>()
 const detailVisible = ref(false)
 const detailId = ref<string>()
 const simulateVisible = ref(false)
+const recommendVisible = ref(false)
 const togglingId = ref<string | null>(null)
 
 const disposalFilterOptions = [
@@ -299,6 +301,9 @@ const { allSchemas } = useCrudSchemas(crudSchemas)
       <BaseButton type="primary" class="ml-8px" @click="simulateVisible = true">{{
         UI.btnSimulate
       }}</BaseButton>
+      <BaseButton type="primary" class="ml-8px" @click="recommendVisible = true">
+        AI 推荐预案
+      </BaseButton>
       <BaseButton type="danger" class="ml-8px" @click="batchRemove">{{
         UI.btnBatchDelete
       }}</BaseButton>
@@ -316,5 +321,6 @@ const { allSchemas } = useCrudSchemas(crudSchemas)
     <PlanFormDialog v-model="formVisible" :row="formRow" @success="getList" />
     <PlanDetailDialog v-model="detailVisible" :plan-id="detailId" />
     <PlanSimulateDialog v-if="simulateVisible" v-model="simulateVisible" />
+    <AiPlanRecommendDialog v-if="recommendVisible" v-model="recommendVisible" />
   </ContentWrap>
 </template>

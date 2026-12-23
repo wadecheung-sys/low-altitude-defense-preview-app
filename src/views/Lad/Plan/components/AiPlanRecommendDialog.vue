@@ -1,0 +1,189 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { ElAlert, ElButton, ElDialog, ElMessage, ElProgress, ElTag } from 'element-plus'
+import { getPlanListApi } from '@/api/lad/plan'
+import type { PlanStrategy } from '@/api/lad/plan/types'
+import { countermeasureActionLabel } from '../planDeviceConstants'
+
+interface RecommendItem {
+  id: string
+  planName: string
+  threatLevel: string
+  match: number
+  confidence: number
+  reason: string
+  device: string
+}
+
+const props = defineProps<{ modelValue: boolean }>()
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: boolean): void
+}>()
+
+const visible = computed({
+  get: () => props.modelValue,
+  set: (value: boolean) => emit('update:modelValue', value)
+})
+
+const recommends = ref<RecommendItem[]>([])
+const selectedId = ref('')
+
+const REASONS = [
+  '当前威胁等级与区域类型匹配度最高，设备组在线且历史处置成功率 0.91',
+  '满足同等级处置要求，响应时间更短，建议作为次选方案',
+  '覆盖同类场景，设备可用性正常，可在主选不可用时切换'
+]
+
+async function loadRecommends() {
+  const res = await getPlanListApi({ pageIndex: 1, pageSize: 10 })
+  const plans: PlanStrategy[] = res.data.list.filter((item) => item.enabled).slice(0, 3)
+  const source = plans.length ? plans : res.data.list.slice(0, 3)
+  recommends.value = source.map((plan, index) => ({
+    id: plan.id,
+    planName: plan.planName,
+    threatLevel: plan.threatLevel,
+    match: Number((0.93 - index * 0.07).toFixed(2)) * 100,
+    confidence: Number((94.6 - index * 2.3).toFixed(1)),
+    reason: REASONS[index] || '满足当前态势与设备可用性约束',
+    device: countermeasureActionLabel(plan.deviceFunction || plan.deviceGroupName || '联动设备组')
+  }))
+  selectedId.value = recommends.value[0]?.id || ''
+}
+
+function confirm() {
+  const item = recommends.value.find((row) => row.id === selectedId.value)
+  if (!item) return
+  ElMessage.success(`已提交人工确认：${item.planName}，按既有预案流程执行`)
+  visible.value = false
+}
+
+onMounted(loadRecommends)
+</script>
+
+<template>
+  <ElDialog v-model="visible" title="AI 推荐预案" width="760px">
+    <ElAlert type="success" :closable="false" show-icon title="智能推荐完成" class="ai-rec-alert">
+      已结合态势、区域、设备可用性与历史处置效果完成匹配，推荐结果需人工确认后生效。
+    </ElAlert>
+
+    <div class="ai-rec-basis">
+      <span class="ai-rec-basis__title">研判依据</span>
+      <ElTag size="small" effect="light">威胁等级：高危</ElTag>
+      <ElTag size="small" effect="light">区域类型：识别处置区</ElTag>
+      <ElTag size="small" effect="light">设备可用性：在线</ElTag>
+      <ElTag size="small" effect="light">气象：晴</ElTag>
+      <ElTag size="small" effect="light">历史效果：0.87</ElTag>
+    </div>
+
+    <div class="ai-rec-list">
+      <div
+        v-for="(item, index) in recommends"
+        :key="item.id"
+        class="ai-rec-item"
+        :class="{ 'ai-rec-item--active': selectedId === item.id }"
+        @click="selectedId = item.id"
+      >
+        <div class="ai-rec-item__head">
+          <span class="ai-rec-item__rank">推荐 {{ index + 1 }}</span>
+          <span class="ai-rec-item__name">{{ item.planName }}</span>
+          <ElTag size="small" effect="light" type="primary">{{ item.threatLevel }}</ElTag>
+          <ElTag v-if="selectedId === item.id" size="small" effect="dark" type="success"
+            >已选</ElTag
+          >
+        </div>
+        <div class="ai-rec-item__match">
+          <span>匹配度</span>
+          <ElProgress :percentage="item.match" :stroke-width="8" />
+          <strong>{{ item.match }}%</strong>
+          <span class="ai-rec-item__conf">置信度 {{ item.confidence }}%</span>
+        </div>
+        <div class="ai-rec-item__reason">推荐理由：{{ item.reason }}</div>
+        <div class="ai-rec-item__device">联动设备：{{ item.device }}</div>
+      </div>
+    </div>
+
+    <template #footer>
+      <ElButton @click="visible = false">取消</ElButton>
+      <ElButton type="primary" :disabled="!selectedId" @click="confirm">人工确认并采用</ElButton>
+    </template>
+  </ElDialog>
+</template>
+
+<style scoped lang="less">
+.ai-rec-alert {
+  margin-bottom: 14px;
+}
+
+.ai-rec-basis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+
+  &__title {
+    margin-right: 4px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+}
+
+.ai-rec-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-rec-item {
+  padding: 12px 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  cursor: pointer;
+
+  &--active {
+    border-color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  &__rank {
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+  }
+
+  &__name {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  &__match {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+
+    :deep(.el-progress) {
+      max-width: 220px;
+    }
+  }
+
+  &__conf {
+    margin-left: auto;
+  }
+
+  &__reason,
+  &__device {
+    margin-top: 6px;
+    color: var(--el-text-color-regular);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+}
+</style>

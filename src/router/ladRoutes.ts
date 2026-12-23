@@ -26,6 +26,9 @@ const authLogPage = () => import('@/views/Lad/Auth/AuthLog.vue')
 const threatRuleListPage = () => import('@/views/Lad/Threat/ThreatRuleList.vue')
 const planStrategyListPage = () => import('@/views/Lad/Plan/PlanStrategyList.vue')
 const messageCenterListPage = () => import('@/views/Lad/Message/MessageCenterList.vue')
+const aiAppListPage = () => import('@/views/Lad/Ai/AiAppList.vue')
+const aiModelListPage = () => import('@/views/Lad/Ai/AiModelList.vue')
+const aiInferenceListPage = () => import('@/views/Lad/Ai/AiInferenceList.vue')
 
 function ladMeta(pageKey: string, extra: Partial<RouteMeta> = {}): RouteMeta {
   const base = getLadPageMeta(pageKey)
@@ -398,6 +401,44 @@ export const ladAsyncRouterMap: AppRouteRecordRaw[] = [
         component: messageCenterListPage,
         meta: ladMeta('message-center', {
           title: '消息中心'
+        })
+      }
+    ]
+  },
+  {
+    path: '/lad/ai',
+    component: Layout,
+    redirect: '/lad/ai/apps',
+    name: 'LadAi',
+    meta: {
+      title: 'AI 智能应用',
+      icon: 'vi-ant-design:robot-outlined',
+      alwaysShow: true,
+      reqModule: '10'
+    },
+    children: [
+      {
+        path: 'apps',
+        name: 'LadAiApps',
+        component: aiAppListPage,
+        meta: ladMeta('ai-apps', {
+          title: '智能应用目录'
+        })
+      },
+      {
+        path: 'models',
+        name: 'LadAiModels',
+        component: aiModelListPage,
+        meta: ladMeta('ai-models', {
+          title: '算法模型资产'
+        })
+      },
+      {
+        path: 'inferences',
+        name: 'LadAiInferences',
+        component: aiInferenceListPage,
+        meta: ladMeta('ai-inferences', {
+          title: '智能研判记录'
         })
       }
     ]

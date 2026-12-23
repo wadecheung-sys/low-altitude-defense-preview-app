@@ -37,6 +37,7 @@ import ManualConfirmDialog from './components/ManualConfirmDialog.vue'
 import DisposalTimelinePanel from './components/DisposalTimelinePanel.vue'
 import TrajectoryReplay from './components/TrajectoryReplay.vue'
 import LadVideoMonitor from '../shared/LadVideoMonitor.vue'
+import AiAssessmentPanel from './components/AiAssessmentPanel.vue'
 import { buildTrajectoryListRows } from './trajectoryListRows'
 import { targetAirframeLabel } from '../shared/ladOptionConstants'
 
@@ -343,6 +344,17 @@ watch(
               {{ viewDetail.remark }}
             </ElDescriptionsItem>
           </ElDescriptions>
+        </ElTabPane>
+
+        <ElTabPane label="AI 智能研判" name="ai">
+          <AiAssessmentPanel
+            :target-id="viewDetail.targetId"
+            :event-id="eventId"
+            :threat-level="viewDetail.threatLevel"
+            :target-model="viewDetail.targetModel"
+            :data-source="viewDetail.dataSource"
+            :discovered-at="viewDetail.discoveredAt"
+          />
         </ElTabPane>
 
         <ElTabPane label="事件过程记录" name="timeline">

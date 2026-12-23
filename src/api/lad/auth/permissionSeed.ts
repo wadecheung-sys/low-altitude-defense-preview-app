@@ -371,6 +371,89 @@ export const LAD_PERMISSION_SEED: AuthPermissionNode[] = [
         ]
       },
       {
+        id: 'pm-ai',
+        parentId: 'pm-root',
+        name: 'AI 智能应用',
+        permCode: 'lad:ai',
+        nodeType: 'directory',
+        sort: 11,
+        status: 'enabled',
+        children: [
+          {
+            id: 'pm-ai-apps',
+            parentId: 'pm-ai',
+            name: '智能应用目录',
+            permCode: 'lad:ai:apps',
+            nodeType: 'menu',
+            path: '/lad/ai/apps',
+            sort: 1,
+            status: 'enabled',
+            children: [
+              {
+                id: 'pm-ai-apps-view',
+                parentId: 'pm-ai-apps',
+                name: '查看',
+                permCode: 'lad:ai:apps:view',
+                nodeType: 'button',
+                sort: 1,
+                status: 'enabled'
+              },
+              {
+                id: 'pm-ai-apps-run',
+                parentId: 'pm-ai-apps',
+                name: '智能研判',
+                permCode: 'lad:ai:apps:run',
+                nodeType: 'button',
+                sort: 2,
+                status: 'enabled'
+              }
+            ]
+          },
+          {
+            id: 'pm-ai-models',
+            parentId: 'pm-ai',
+            name: '算法模型资产',
+            permCode: 'lad:ai:models',
+            nodeType: 'menu',
+            path: '/lad/ai/models',
+            sort: 2,
+            status: 'enabled',
+            children: [
+              {
+                id: 'pm-ai-models-view',
+                parentId: 'pm-ai-models',
+                name: '查看',
+                permCode: 'lad:ai:models:view',
+                nodeType: 'button',
+                sort: 1,
+                status: 'enabled'
+              }
+            ]
+          },
+          {
+            id: 'pm-ai-inferences',
+            parentId: 'pm-ai',
+            name: '智能研判记录',
+            permCode: 'lad:ai:inferences',
+            nodeType: 'menu',
+            path: '/lad/ai/inferences',
+            sort: 3,
+            status: 'enabled',
+            children: [
+              {
+                id: 'pm-ai-inferences-view',
+                parentId: 'pm-ai-inferences',
+                name: '查看',
+                permCode: 'lad:ai:inferences:view',
+                nodeType: 'button',
+                sort: 1,
+                status: 'enabled'
+              }
+            ]
+          }
+        ]
+      },
+      {
         id: 'pm-system',
         parentId: 'pm-root',
         name: '系统管理',

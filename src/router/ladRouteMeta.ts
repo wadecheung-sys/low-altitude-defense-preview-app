@@ -113,6 +113,27 @@ export const LAD_PAGE_META: Record<string, LadPageMeta> = {
     reqModule: '7-消息',
     phaseNote: '系统消息中心列表。'
   },
+  'ai-apps': {
+    pageKey: 'ai-apps',
+    pageType: 'list',
+    reqModule: '10-应用',
+    styleKernel: ['style-kernel/list-page-core.md'],
+    phaseNote: 'AI 智能应用能力目录（演示态模拟数据）。'
+  },
+  'ai-models': {
+    pageKey: 'ai-models',
+    pageType: 'list',
+    reqModule: '10-模型',
+    styleKernel: ['style-kernel/list-page-core.md'],
+    phaseNote: '算法模型资产列表与模型校验演示（演示态模拟数据）。'
+  },
+  'ai-inferences': {
+    pageKey: 'ai-inferences',
+    pageType: 'list',
+    reqModule: '10-研判',
+    styleKernel: ['style-kernel/list-page-core.md'],
+    phaseNote: '智能研判记录与证据链、人工复核状态（演示态模拟数据）。'
+  },
   'system-params': {
     pageKey: 'system-params',
     pageType: 'list',
