@@ -2,7 +2,11 @@ import {
   EVENT_ATTRIBUTE_PROMPT_TEMPLATES,
   buildEventAttributeSeedList
 } from '@/api/lad/system/eventAttributeMessageAlign'
-import { MESSAGE_PLACEHOLDER_SAMPLES } from './messageSeedSamples'
+import {
+  MESSAGE_PLACEHOLDER_SAMPLES,
+  NO_STRIKE_AVOIDANCE_SAMPLES,
+  NO_STRIKE_AVOIDANCE_TEMPLATES
+} from './messageSeedSamples'
 import { renderMessageDescriptionSegments } from './messageTemplateRender'
 import type { MessageCenterItem } from './types'
 
@@ -34,6 +38,17 @@ export function buildMessageCenterSeed(): MessageCenterItem[] {
       })
     })
   }
+
+  NO_STRIKE_AVOIDANCE_SAMPLES.forEach((sample) => {
+    prototypes.push({
+      eventName: '禁打避让',
+      pushedAt: sample.pushedAt,
+      contentSegments: renderMessageDescriptionSegments(
+        NO_STRIKE_AVOIDANCE_TEMPLATES[sample.templateKey],
+        sample.values
+      )
+    })
+  })
 
   const rows: MessageCenterItem[] = []
   const repeatBatches = 24

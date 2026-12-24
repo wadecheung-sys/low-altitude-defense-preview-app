@@ -88,12 +88,42 @@ const PARAM_SEED: SystemParam[] = [
   {
     id: 'sp-022',
     paramKey: 'control.adsb.filter.range.km',
-    paramName: 'ADS-B数据筛选范围（km）',
+    paramName: 'ADS-B距离筛选范围（km）',
     group: '管制',
     valueType: 'number',
-    paramValue: 5,
+    paramValue: 25,
     remark: 'ADS-B 数据的筛选范围，单位 km',
-    updatedAt: '2026-12-22 00:00:00'
+    updatedAt: '2026-12-23 17:00:00'
+  },
+  {
+    id: 'sp-023',
+    paramKey: 'control.adsb.civil.avoidance.range.km',
+    paramName: 'ADS-B民航避让范围（km）',
+    group: '管制',
+    valueType: 'number',
+    paramValue: 3,
+    remark: 'ADS-B 民航目标避让范围，单位 km',
+    updatedAt: '2026-12-23 17:00:00'
+  },
+  {
+    id: 'sp-024',
+    paramKey: 'control.adsb.filter.range.seconds',
+    paramName: 'ADS-B时间筛选范围（s）',
+    group: '管制',
+    valueType: 'number',
+    paramValue: 30,
+    remark: 'ADS-B 数据的时间筛选范围，单位 s',
+    updatedAt: '2026-12-23 17:00:00'
+  },
+  {
+    id: 'sp-025',
+    paramKey: 'control.no.strike.avoidance.enabled',
+    paramName: '禁打避让功能开关',
+    group: '管制',
+    valueType: 'boolean',
+    paramValue: true,
+    remark: '开启后启用禁打避让功能，默认开启',
+    updatedAt: '2026-12-23 17:00:00'
   },
   {
     id: 'sp-013',
@@ -183,7 +213,7 @@ function cloneParamSeed(): SystemParam[] {
 
 let allParams: SystemParam[] = cloneParamSeed()
 
-export const SYSTEM_PARAM_STORE_VERSION = 11
+export const SYSTEM_PARAM_STORE_VERSION = 13
 
 function ensureStoreVersion() {
   const g = globalThis as { __ladSystemParamStoreVer?: number }

@@ -8,7 +8,8 @@ export const MESSAGE_EVENT_NAME_OPTIONS = [
   { label: '威胁评估', value: '威胁评估' },
   { label: '处置执行', value: '处置执行' },
   { label: '目标结果', value: '目标结果' },
-  { label: '设备状态', value: '设备状态' }
+  { label: '设备状态', value: '设备状态' },
+  { label: '禁打避让', value: '禁打避让' }
 ] as const
 
 export type MessageEventCategory = (typeof MESSAGE_EVENT_NAME_OPTIONS)[number]['value']

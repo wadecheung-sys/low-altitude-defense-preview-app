@@ -3,7 +3,7 @@ import { messageDescriptionText } from './messageTemplateRender'
 import type { MessageCenterItem, MessageCenterListResult, MessageCenterQuery } from './types'
 
 /** 递增以清空旧版消息数据并重新生成 */
-export const MESSAGE_STORE_VERSION = 12
+export const MESSAGE_STORE_VERSION = 13
 
 let allMessages: MessageCenterItem[] = []
 

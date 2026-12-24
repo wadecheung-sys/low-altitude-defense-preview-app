@@ -86,7 +86,7 @@ const displayText = computed(() => {
     )
   }
   if (props.param.valueType === 'boolean') {
-    return value ? '是' : '否'
+    return value ? '开' : '关'
   }
   if (props.param.valueType === 'number') {
     if (value === null || value === undefined || value === '') {

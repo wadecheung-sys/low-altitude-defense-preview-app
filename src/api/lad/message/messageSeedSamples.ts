@@ -1,5 +1,63 @@
 import type { EventAttributeEventType } from '@/api/lad/system/types'
 
+/** 「禁打避让」信息提示模板（仅消息中心展示，不关联事件属性模板） */
+export const NO_STRIKE_AVOIDANCE_TEMPLATES = {
+  deviceInvalid: '紧急避让大飞机设备{设备编码}，{反制类型名称}启用无效',
+  devicePaused: '紧急避让大飞机设备{设备编码}，{反制类型名称}功能暂停',
+  areaInvalid: '紧急避让禁打区域{区域名称}，{反制类型名称}启用无效',
+  areaPaused: '紧急避让禁打区域{区域名称}，{反制类型名称}功能暂停'
+} as const
+
+export type NoStrikeAvoidanceTemplateKey = keyof typeof NO_STRIKE_AVOIDANCE_TEMPLATES
+
+/** 「禁打避让」演示样本：大飞机设备避让 / 禁打区域避让 × 启用无效 / 功能暂停 */
+export const NO_STRIKE_AVOIDANCE_SAMPLES: {
+  templateKey: NoStrikeAvoidanceTemplateKey
+  pushedAt: string
+  values: Record<string, string>
+}[] = [
+  {
+    templateKey: 'deviceInvalid',
+    pushedAt: '2024-03-05 16:42:10',
+    values: { 设备编码: '780A1B', 反制类型名称: '导航诱骗' }
+  },
+  {
+    templateKey: 'deviceInvalid',
+    pushedAt: '2024-03-05 14:05:26',
+    values: { 设备编码: '7808E2', 反制类型名称: '导航诱骗' }
+  },
+  {
+    templateKey: 'devicePaused',
+    pushedAt: '2024-03-05 16:45:33',
+    values: { 设备编码: '780C2D', 反制类型名称: '导航诱骗' }
+  },
+  {
+    templateKey: 'devicePaused',
+    pushedAt: '2024-03-05 14:12:48',
+    values: { 设备编码: '780A1B', 反制类型名称: '微波打击' }
+  },
+  {
+    templateKey: 'areaInvalid',
+    pushedAt: '2024-03-05 16:38:05',
+    values: { 区域名称: '居民楼A座', 反制类型名称: '微波打击' }
+  },
+  {
+    templateKey: 'areaInvalid',
+    pushedAt: '2024-03-05 13:56:19',
+    values: { 区域名称: '居民楼B座', 反制类型名称: '微波打击' }
+  },
+  {
+    templateKey: 'areaPaused',
+    pushedAt: '2024-03-05 16:50:12',
+    values: { 区域名称: '居民楼A座', 反制类型名称: '微波打击' }
+  },
+  {
+    templateKey: 'areaPaused',
+    pushedAt: '2024-03-05 14:16:40',
+    values: { 区域名称: '居民楼B座', 反制类型名称: '导航诱骗' }
+  }
+]
+
 /** 各事件类型演示占位符（与处置时间链摘要模板一致） */
 export const MESSAGE_PLACEHOLDER_SAMPLES: Record<
   EventAttributeEventType,
