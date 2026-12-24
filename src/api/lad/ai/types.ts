@@ -21,6 +21,15 @@ export type AiRunStatus = (typeof AI_RUN_STATUSES)[number]
 export const AI_REVIEW_STATUSES = ['待复核', '已确认', '已驳回'] as const
 export type AiReviewStatus = (typeof AI_REVIEW_STATUSES)[number]
 
+export const AI_TRIGGER_MODES = ['事件驱动', '周期触发', '人工触发'] as const
+export type AiTriggerMode = (typeof AI_TRIGGER_MODES)[number]
+
+export const AI_TRIGGER_SOURCES = ['自动触发', '试运行', '演示剧本'] as const
+export type AiTriggerSource = (typeof AI_TRIGGER_SOURCES)[number]
+
+export const AI_FEEDBACK_TAGS = ['结论正确', '误报', '来源缺失', '处置建议偏差'] as const
+export type AiFeedbackTag = (typeof AI_FEEDBACK_TAGS)[number]
+
 export interface AiEvidenceItem {
   label: string
   value: string
@@ -42,6 +51,7 @@ export interface AiAppItem {
   lastInvokedAt: string
   version: string
   status: AiRunStatus
+  triggerMode: AiTriggerMode
   description: string
   capabilityPoints: string[]
 }
@@ -79,6 +89,9 @@ export interface AiInferenceItem {
   reviewStatus: AiReviewStatus
   reviewer?: string
   reviewedAt?: string
+  reviewOpinion?: string
+  feedbackTag?: AiFeedbackTag
+  triggerSource: AiTriggerSource
 }
 
 export interface AiListResult<T> {
@@ -95,6 +108,7 @@ export interface AiQuery {
   status?: string
   appId?: string
   reviewStatus?: string
+  triggerSource?: string
   startTime?: string
   endTime?: string
 }
@@ -106,6 +120,9 @@ export interface AiRunInput {
   /** 预设场景 ID；选中自定义场景时不传，改用 scenario 文本 */
   scenarioId?: string
   scenario?: string
+  /** 演示剧本串联时，上一环节的结论作为下一环节的输入上下文 */
+  chainContext?: string
+  triggerSource?: AiTriggerSource
 }
 
 export interface AiRunStep {
@@ -133,4 +150,73 @@ export interface AiOverview {
   todayInferenceCount: number
   avgConfidence: number
   pendingReviewCount: number
+  /** 人工复核采纳率（已确认 / 已复核），演示态指标口径 */
+  adoptionRate: number
+  reviewedCount: number
+}
+
+export interface AiDataSourceItem {
+  id: string
+  code: string
+  name: string
+  channel: string
+  timeSemantic: string
+  observationWindow: string
+  relatedAppIds: string[]
+  degradeNote: string
+}
+
+export interface AiRoadmapItem {
+  id: string
+  name: string
+  category: string
+  stage: AiStage
+  expected: string
+  description: string
+}
+
+export interface AiPlaybookStep {
+  appId: string
+  scenarioId: string
+  stage: AiStage
+  note: string
+}
+
+export interface AiPlaybookItem {
+  id: string
+  code: string
+  name: string
+  situation: string
+  description: string
+  targetId: string
+  eventId: string
+  steps: AiPlaybookStep[]
+}
+
+export interface AiPlaybookStepResult {
+  appId: string
+  appName: string
+  stage: AiStage
+  inferenceId: string
+  conclusion: string
+  confidence: number
+  latencyMs: number
+  inputSummary: string
+}
+
+export interface AiPlaybookResult {
+  playbookId: string
+  playbookName: string
+  targetId: string
+  eventId: string
+  steps: AiPlaybookStepResult[]
+  totalLatencyMs: number
+}
+
+export interface AiReviewInput {
+  id: string
+  action: '已确认' | '已驳回'
+  reviewer: string
+  reviewOpinion?: string
+  feedbackTag?: AiFeedbackTag
 }

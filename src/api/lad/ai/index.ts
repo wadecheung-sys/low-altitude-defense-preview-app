@@ -5,9 +5,14 @@ import {
   getAiModelById,
   getAiOverview,
   queryAiApps,
+  queryAiDataSources,
   queryAiInferences,
   queryAiModels,
+  queryAiPlaybooks,
+  queryAiRoadmap,
+  reviewAiInference,
   runAiInference,
+  runAiPlaybook,
   toggleAiApp
 } from './aiStore'
 import type {
@@ -16,7 +21,10 @@ import type {
   AiListResult,
   AiModelItem,
   AiOverview,
+  AiPlaybookItem,
+  AiPlaybookResult,
   AiQuery,
+  AiReviewInput,
   AiRunInput,
   AiRunResult
 } from './types'
@@ -81,9 +89,39 @@ export function runAiInferenceApi(data: AiRunInput): Promise<IResponse<AiRunResu
   return local(runAiInference(data))
 }
 
+export function reviewAiInferenceApi(
+  data: AiReviewInput
+): Promise<IResponse<AiInferenceItem | undefined>> {
+  return local(reviewAiInference(data))
+}
+
+export function getAiDataSourceListApi(): Promise<
+  IResponse<ReturnType<typeof queryAiDataSources>>
+> {
+  return local(queryAiDataSources())
+}
+
+export function getAiRoadmapListApi(): Promise<IResponse<ReturnType<typeof queryAiRoadmap>>> {
+  return local(queryAiRoadmap())
+}
+
+export function getAiPlaybookListApi(): Promise<IResponse<AiPlaybookItem[]>> {
+  return local(queryAiPlaybooks())
+}
+
+export function runAiPlaybookApi(data: {
+  id: string
+}): Promise<IResponse<AiPlaybookResult | undefined>> {
+  return local(runAiPlaybook(data.id))
+}
+
 export { AI_CUSTOM_SCENARIO_ID, aiScenarioOptions, getAiScenarioPreset } from './aiScenarios'
+export { AI_DATA_SOURCES } from './aiDataSources'
+export { AI_ROADMAP } from './aiRoadmap'
+export { AI_PLAYBOOKS } from './aiPlaybooks'
 
 export type { AiScenarioPreset } from './aiScenarios'
+export type { AiDataSourceItem } from './types'
 
 export type {
   AiAppItem,
@@ -91,7 +129,20 @@ export type {
   AiInferenceItem,
   AiModelItem,
   AiOverview,
+  AiPlaybookItem,
+  AiPlaybookResult,
+  AiPlaybookStepResult,
   AiQuery,
+  AiReviewInput,
   AiRunResult,
   AiRunStep
 } from './types'
+
+export {
+  AI_CAPABILITY_CATEGORIES,
+  AI_FEEDBACK_TAGS,
+  AI_STAGES,
+  AI_TRIGGER_MODES,
+  AI_TRIGGER_SOURCES
+} from './types'
+export type { AiFeedbackTag, AiRoadmapItem, AiTriggerMode, AiTriggerSource } from './types'

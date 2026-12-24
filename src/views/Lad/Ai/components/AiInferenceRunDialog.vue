@@ -26,6 +26,7 @@ import {
 } from '@/api/lad/ai'
 import type { AiAppItem, AiRunResult } from '@/api/lad/ai'
 import { AI_RUN_STEP_TITLES } from '../aiConstants'
+import AiEvidenceChain from './AiEvidenceChain.vue'
 
 type RunSource = 'toolbar' | 'app' | 'incident'
 
@@ -261,14 +262,7 @@ onMounted(loadApps)
         <strong>{{ result.confidence }}%</strong>
       </div>
 
-      <div class="ai-run-evidence">
-        <div class="ai-run-evidence__title">证据链</div>
-        <div v-for="item in result.evidence" :key="item.label" class="ai-run-evidence__row">
-          <span class="ai-run-evidence__label">{{ item.label }}</span>
-          <span class="ai-run-evidence__value">{{ item.value }}</span>
-          <span class="ai-run-evidence__source">{{ item.source }}</span>
-        </div>
-      </div>
+      <AiEvidenceChain :items="result.evidence" title="证据链追溯" />
     </template>
 
     <template #footer>

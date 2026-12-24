@@ -1,13 +1,22 @@
+import { AI_DATA_SOURCES } from './aiDataSources'
+import { AI_PLAYBOOKS, getAiPlaybook } from './aiPlaybooks'
+import { AI_ROADMAP } from './aiRoadmap'
 import { AI_APP_SEED, AI_INFERENCE_SEED, AI_MODEL_SEED } from './aiSeed'
 import { getAiScenarioPreset } from './aiScenarios'
 import type {
   AiAppItem,
+  AiDataSourceItem,
   AiEvidenceItem,
   AiInferenceItem,
   AiListResult,
   AiModelItem,
   AiOverview,
+  AiPlaybookItem,
+  AiPlaybookResult,
+  AiPlaybookStepResult,
   AiQuery,
+  AiReviewInput,
+  AiRoadmapItem,
   AiRunInput,
   AiRunResult,
   AiRunStep
@@ -23,6 +32,12 @@ const models: AiModelItem[] = AI_MODEL_SEED.map((item) => ({ ...item }))
 const inferences: AiInferenceItem[] = AI_INFERENCE_SEED.map((item) => ({ ...item }))
 
 let inferenceSeq = inferences.length
+let sessionInferenceCount = 0
+/** 演示态种子数据的当日基准，新写入的研判按会话增量叠加，保证统计单调增长 */
+const SEED_DAY = '2026-12-23'
+const SEED_DAY_COUNT = AI_INFERENCE_SEED.filter((item) =>
+  item.inferredAt.startsWith(SEED_DAY)
+).length
 
 function paginate<T>(rows: T[], query: AiQuery): AiListResult<T> {
   const pageIndex = Number(query.pageIndex) || 1
@@ -72,6 +87,8 @@ export function queryAiInferences(query: AiQuery): AiListResult<AiInferenceItem>
   if (query.appId?.trim()) rows = rows.filter((item) => item.appId === query.appId)
   if (query.reviewStatus?.trim())
     rows = rows.filter((item) => item.reviewStatus === query.reviewStatus)
+  if (query.triggerSource?.trim())
+    rows = rows.filter((item) => item.triggerSource === query.triggerSource)
   if (query.startTime) rows = rows.filter((item) => item.inferredAt >= query.startTime!)
   if (query.endTime) rows = rows.filter((item) => item.inferredAt <= query.endTime!)
   return paginate(rows, query)
@@ -98,16 +115,21 @@ export function toggleAiApp(id: string, enabled: boolean): boolean {
 
 export function getAiOverview(): AiOverview {
   const confidences = inferences.map((item) => item.confidence)
-  const today = '2026-12-23'
+  const reviewed = inferences.filter(
+    (item) => item.reviewStatus === '已确认' || item.reviewStatus === '已驳回'
+  )
+  const adopted = reviewed.filter((item) => item.reviewStatus === '已确认').length
   return {
     appCount: apps.length,
     runningAppCount: apps.filter((item) => item.status === '运行中').length,
     modelCount: models.length,
-    todayInferenceCount: inferences.filter((item) => item.inferredAt.startsWith(today)).length,
+    todayInferenceCount: SEED_DAY_COUNT + sessionInferenceCount,
     avgConfidence: confidences.length
       ? Number((confidences.reduce((sum, item) => sum + item, 0) / confidences.length).toFixed(1))
       : 0,
-    pendingReviewCount: inferences.filter((item) => item.reviewStatus === '待复核').length
+    pendingReviewCount: inferences.filter((item) => item.reviewStatus === '待复核').length,
+    adoptionRate: reviewed.length ? Number(((adopted / reviewed.length) * 100).toFixed(1)) : 0,
+    reviewedCount: reviewed.length
   }
 }
 
@@ -192,7 +214,15 @@ export function runAiInference(input: AiRunInput): AiRunResult | undefined {
   ]
   const latencyMs = steps.reduce((sum, step) => sum + step.costMs, 0)
   const preset = getAiScenarioPreset(app.id, input.scenarioId)
-  const evidence = preset?.evidence || buildEvidence(app, targetId)
+  const chainContext = input.chainContext?.trim()
+  const evidence: AiEvidenceItem[] = [...(preset?.evidence || buildEvidence(app, targetId))]
+  if (chainContext) {
+    evidence.push({
+      label: '链路上下文',
+      value: chainContext,
+      source: '上一环节研判结论'
+    })
+  }
   const confidence = Number(
     Math.min(99.2, (preset?.confidence ?? app.confidence) + (Math.random() * 1.2 - 0.5)).toFixed(1)
   )
@@ -201,8 +231,11 @@ export function runAiInference(input: AiRunInput): AiRunResult | undefined {
   const inferenceId = `ai-inf-${String(inferenceSeq).padStart(4, '0')}`
   const conclusion =
     preset?.conclusion || CONCLUSION_TEMPLATES[app.id] || '完成智能研判，输出结论与证据链'
-  const inputSummary =
+  const baseSummary =
     preset?.inputSummary || input.scenario?.trim() || `自定义场景：${app.inputContract}`
+  const inputSummary = chainContext
+    ? `${baseSummary}；承接上一环节：${chainContext.slice(0, 60)}`
+    : baseSummary
   inferences.unshift({
     id: inferenceId,
     inferredAt,
@@ -216,10 +249,12 @@ export function runAiInference(input: AiRunInput): AiRunResult | undefined {
     confidence,
     latencyMs,
     evidence,
-    reviewStatus: '待复核'
+    reviewStatus: '待复核',
+    triggerSource: input.triggerSource ?? '试运行'
   })
   app.invokeCount += 1
   app.lastInvokedAt = inferredAt
+  sessionInferenceCount += 1
   return {
     inferenceId,
     appName: app.appName,
@@ -230,5 +265,68 @@ export function runAiInference(input: AiRunInput): AiRunResult | undefined {
     latencyMs,
     evidence,
     steps
+  }
+}
+
+/** 人工复核：AI 只输出结论，确认或驳回由人完成，反馈标签用于演示态指标口径。 */
+export function reviewAiInference(input: AiReviewInput): AiInferenceItem | undefined {
+  const item = inferences.find((row) => row.id === input.id)
+  if (!item || item.reviewStatus !== '待复核') return undefined
+  item.reviewStatus = input.action
+  item.reviewer = input.reviewer.trim() || '值班员'
+  item.reviewedAt = nowText()
+  item.reviewOpinion = input.reviewOpinion?.trim() || undefined
+  item.feedbackTag = input.feedbackTag
+  return item
+}
+
+export function queryAiDataSources(): AiDataSourceItem[] {
+  return AI_DATA_SOURCES.map((item) => ({ ...item }))
+}
+
+export function queryAiRoadmap(): AiRoadmapItem[] {
+  return AI_ROADMAP.map((item) => ({ ...item }))
+}
+
+export function queryAiPlaybooks(): AiPlaybookItem[] {
+  return AI_PLAYBOOKS.map((item) => ({ ...item, steps: item.steps.map((step) => ({ ...step })) }))
+}
+
+/** 一键演示剧本：按环节串联多个应用，上一环结论写入下一环的链路上下文。 */
+export function runAiPlaybook(playbookId: string): AiPlaybookResult | undefined {
+  const playbook = getAiPlaybook(playbookId)
+  if (!playbook) return undefined
+  const steps: AiPlaybookStepResult[] = []
+  let chainContext = ''
+  for (const step of playbook.steps) {
+    const result = runAiInference({
+      appId: step.appId,
+      scenarioId: step.scenarioId,
+      targetId: playbook.targetId,
+      eventId: playbook.eventId,
+      chainContext: chainContext || undefined,
+      triggerSource: '演示剧本'
+    })
+    if (!result) continue
+    const record = getAiInferenceById(result.inferenceId)
+    steps.push({
+      appId: step.appId,
+      appName: result.appName,
+      stage: step.stage,
+      inferenceId: result.inferenceId,
+      conclusion: result.conclusion,
+      confidence: result.confidence,
+      latencyMs: result.latencyMs,
+      inputSummary: record?.inputSummary ?? ''
+    })
+    chainContext = result.conclusion
+  }
+  return {
+    playbookId: playbook.id,
+    playbookName: playbook.name,
+    targetId: playbook.targetId,
+    eventId: playbook.eventId,
+    steps,
+    totalLatencyMs: steps.reduce((sum, step) => sum + step.latencyMs, 0)
   }
 }

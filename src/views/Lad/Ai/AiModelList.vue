@@ -85,7 +85,7 @@ const crudSchemas = reactive<CrudSchema[]>([
       }
     },
     table: {
-      width: 100,
+      minWidth: 84,
       slots: {
         default: ({ row }: { row: AiModelItem }) => (
           <ElTag
@@ -101,35 +101,23 @@ const crudSchemas = reactive<CrudSchema[]>([
     }
   },
   {
-    field: 'modelCode',
-    label: '模型编码',
-    search: { hidden: true },
-    table: { width: 150, showOverflowTooltip: true }
-  },
-  {
     field: 'modelName',
     label: '模型名称',
     search: { hidden: true },
-    table: { minWidth: 190, showOverflowTooltip: true }
+    table: { minWidth: 150, showOverflowTooltip: true }
   },
   {
     field: 'modelType',
     label: '模型类型',
     search: { hidden: true },
-    table: { width: 120 }
-  },
-  {
-    field: 'version',
-    label: '版本',
-    search: { hidden: true },
-    table: { width: 100 }
+    table: { minWidth: 100 }
   },
   {
     field: 'accuracy',
     label: '准确率',
     search: { hidden: true },
     table: {
-      width: 150,
+      minWidth: 130,
       slots: {
         default: ({ row }: { row: AiModelItem }) => (
           <div class="ai-cell-confidence">
@@ -149,14 +137,14 @@ const crudSchemas = reactive<CrudSchema[]>([
     field: 'recall',
     label: '召回率',
     search: { hidden: true },
-    table: { width: 100, slots: { default: ({ row }: { row: AiModelItem }) => `${row.recall}%` } }
+    table: { minWidth: 90, slots: { default: ({ row }: { row: AiModelItem }) => `${row.recall}%` } }
   },
   {
     field: 'latencyMs',
     label: '推理耗时',
     search: { hidden: true },
     table: {
-      width: 110,
+      minWidth: 100,
       slots: { default: ({ row }: { row: AiModelItem }) => `${row.latencyMs} ms` }
     }
   },
@@ -165,16 +153,10 @@ const crudSchemas = reactive<CrudSchema[]>([
     label: '关联应用',
     search: { hidden: true },
     table: {
-      width: 100,
+      minWidth: 90,
       align: 'center',
       slots: { default: ({ row }: { row: AiModelItem }) => `${row.relatedAppIds.length} 个` }
     }
-  },
-  {
-    field: 'updatedAt',
-    label: '更新时间',
-    search: { hidden: true },
-    table: { width: 170 }
   },
   {
     field: 'action',
@@ -227,6 +209,8 @@ onMounted(getList)
         </div>
         <ElDescriptions :column="1" border size="small">
           <ElDescriptionsItem label="模型名称">{{ activeModel.modelName }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="模型编码">{{ activeModel.modelCode }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="模型类型">{{ activeModel.modelType }}</ElDescriptionsItem>
           <ElDescriptionsItem label="版本">{{ activeModel.version }}</ElDescriptionsItem>
           <ElDescriptionsItem label="准确率">{{ activeModel.accuracy }}%</ElDescriptionsItem>
           <ElDescriptionsItem label="召回率">{{ activeModel.recall }}%</ElDescriptionsItem>

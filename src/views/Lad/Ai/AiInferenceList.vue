@@ -16,7 +16,16 @@ import { useTable } from '@/hooks/web/useTable'
 import { CrudSchema, useCrudSchemas } from '@/hooks/web/useCrudSchemas'
 import { getAiAppListApi, getAiInferenceListApi } from '@/api/lad/ai'
 import type { AiInferenceItem } from '@/api/lad/ai'
-import { AI_SEARCH_COL, UI, aiAppOptions, aiReviewOptions, reviewTagType } from './aiConstants'
+import {
+  AI_SEARCH_COL,
+  UI,
+  aiAppOptions,
+  aiReviewOptions,
+  aiTriggerSourceOptions,
+  reviewTagType
+} from './aiConstants'
+import AiEvidenceChain from './components/AiEvidenceChain.vue'
+import AiReviewDialog from './components/AiReviewDialog.vue'
 import { allOption } from '../shared/ladOptionConstants'
 
 defineOptions({ name: 'LadAiInferenceList' })
@@ -24,7 +33,14 @@ defineOptions({ name: 'LadAiInferenceList' })
 const searchParams = ref<Recordable>({})
 const drawerVisible = ref(false)
 const activeRow = ref<AiInferenceItem | null>(null)
+const reviewVisible = ref(false)
+const reviewRow = ref<AiInferenceItem | null>(null)
 const appOptions = ref(allOption.value ? [allOption] : [])
+
+const openReview = (row: AiInferenceItem) => {
+  reviewRow.value = row
+  reviewVisible.value = true
+}
 
 const setSearchParams = (params: Recordable) => {
   const range = params.timeRange as string[] | undefined
@@ -35,6 +51,10 @@ const setSearchParams = (params: Recordable) => {
       !params.reviewStatus || params.reviewStatus === allOption.value
         ? undefined
         : params.reviewStatus,
+    triggerSource:
+      !params.triggerSource || params.triggerSource === allOption.value
+        ? undefined
+        : params.triggerSource,
     startTime: range?.[0],
     endTime: range?.[1]
   }
@@ -108,7 +128,7 @@ const crudSchemas = reactive<CrudSchema[]>([
       }
     },
     table: {
-      width: 110,
+      minWidth: 90,
       slots: {
         default: ({ row }: { row: AiInferenceItem }) => (
           <ElTag size="small" effect="light" type={reviewTagType(row.reviewStatus)}>
@@ -117,6 +137,21 @@ const crudSchemas = reactive<CrudSchema[]>([
         )
       }
     }
+  },
+  {
+    field: 'triggerSource',
+    label: UI.triggerSource,
+    search: {
+      component: 'Select',
+      colProps: AI_SEARCH_COL,
+      componentProps: {
+        options: aiTriggerSourceOptions,
+        clearable: true,
+        placeholder: '全部',
+        style: { width: '100%' }
+      }
+    },
+    table: { hidden: true }
   },
   {
     field: 'timeRange',
@@ -138,44 +173,32 @@ const crudSchemas = reactive<CrudSchema[]>([
     field: 'inferredAt',
     label: UI.inferredAt,
     search: { hidden: true },
-    table: { width: 170 }
+    table: { minWidth: 140 }
   },
   {
     field: 'targetId',
     label: UI.targetId,
     search: { hidden: true },
-    table: { width: 170, showOverflowTooltip: true }
-  },
-  {
-    field: 'eventId',
-    label: UI.eventId,
-    search: { hidden: true },
-    table: { width: 170, showOverflowTooltip: true }
+    table: { minWidth: 120, showOverflowTooltip: true }
   },
   {
     field: 'appName',
     label: '调用应用',
     search: { hidden: true },
-    table: { minWidth: 160, showOverflowTooltip: true }
-  },
-  {
-    field: 'modelName',
-    label: '推理模型',
-    search: { hidden: true },
-    table: { minWidth: 190, showOverflowTooltip: true }
+    table: { minWidth: 130, showOverflowTooltip: true }
   },
   {
     field: 'conclusion',
     label: UI.conclusion,
     search: { hidden: true },
-    table: { minWidth: 340, showOverflowTooltip: true }
+    table: { minWidth: 160, showOverflowTooltip: true }
   },
   {
     field: 'confidence',
     label: UI.confidence,
     search: { hidden: true },
     table: {
-      width: 150,
+      minWidth: 130,
       slots: {
         default: ({ row }: { row: AiInferenceItem }) => (
           <div class="ai-cell-confidence">
@@ -192,26 +215,27 @@ const crudSchemas = reactive<CrudSchema[]>([
     }
   },
   {
-    field: 'latencyMs',
-    label: UI.latency,
-    search: { hidden: true },
-    table: {
-      width: 100,
-      slots: { default: ({ row }: { row: AiInferenceItem }) => `${row.latencyMs} ms` }
-    }
-  },
-  {
     field: 'action',
     label: '操作',
     search: { hidden: true },
     table: {
-      width: 100,
+      width: 150,
       fixed: 'right',
       slots: {
         default: ({ row }: { row: AiInferenceItem }) => (
-          <BaseButton type="success" onClick={() => openDetail(row)}>
-            详情
-          </BaseButton>
+          <>
+            <BaseButton type="success" onClick={() => openDetail(row)}>
+              详情
+            </BaseButton>
+            <BaseButton
+              type="primary"
+              class="ml-8px"
+              disabled={row.reviewStatus !== '待复核'}
+              onClick={() => openReview(row)}
+            >
+              {UI.review}
+            </BaseButton>
+          </>
         )
       }
     }
@@ -259,6 +283,13 @@ onMounted(async () => {
           <ElDescriptionsItem label="调用应用">{{ activeRow.appName }}</ElDescriptionsItem>
           <ElDescriptionsItem label="推理模型">{{ activeRow.modelName }}</ElDescriptionsItem>
           <ElDescriptionsItem label="推理耗时">{{ activeRow.latencyMs }} ms</ElDescriptionsItem>
+          <ElDescriptionsItem label="触发来源">{{ activeRow.triggerSource }}</ElDescriptionsItem>
+          <ElDescriptionsItem v-if="activeRow.feedbackTag" label="反馈标签">{{
+            activeRow.feedbackTag
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem v-if="activeRow.reviewOpinion" label="复核意见">{{
+            activeRow.reviewOpinion
+          }}</ElDescriptionsItem>
           <ElDescriptionsItem label="输入摘要">{{ activeRow.inputSummary }}</ElDescriptionsItem>
           <ElDescriptionsItem label="人工复核">
             <ElTag size="small" effect="light" :type="reviewTagType(activeRow.reviewStatus)">
@@ -273,16 +304,16 @@ onMounted(async () => {
           }}</ElDescriptionsItem>
         </ElDescriptions>
 
-        <div class="ai-inf-detail__evidence">
-          <div class="ai-inf-detail__title">证据链（{{ activeRow.evidence.length }} 项）</div>
-          <div v-for="item in activeRow.evidence" :key="item.label" class="ai-inf-detail__row">
-            <span class="ai-inf-detail__label">{{ item.label }}</span>
-            <span class="ai-inf-detail__value">{{ item.value }}</span>
-            <span class="ai-inf-detail__source">{{ item.source }}</span>
-          </div>
-        </div>
+        <AiEvidenceChain :items="activeRow.evidence" />
       </template>
     </ElDrawer>
+
+    <AiReviewDialog
+      v-if="reviewVisible"
+      v-model="reviewVisible"
+      :row="reviewRow"
+      @success="getList"
+    />
   </ContentWrap>
 </template>
 

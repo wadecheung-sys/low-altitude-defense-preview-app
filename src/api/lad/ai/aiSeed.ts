@@ -21,6 +21,7 @@ export const AI_APP_SEED: AiAppItem[] = [
     lastInvokedAt: '2026-12-23 09:42:18',
     version: 'V2.3.1',
     status: '运行中',
+    triggerMode: '事件驱动',
     description:
       '对雷达、无线侦测、光电与 ADS-B 多源观测做时空对齐与航迹关联，输出统一目标身份与型号推断。',
     capabilityPoints: ['多源时空对齐', '航迹关联去重', '型号特征比对', '来源可信度加权']
@@ -40,6 +41,7 @@ export const AI_APP_SEED: AiAppItem[] = [
     lastInvokedAt: '2026-12-23 09:41:52',
     version: 'V1.8.0',
     status: '运行中',
+    triggerMode: '事件驱动',
     description: '基于历史航迹与防区区划，预测目标后续飞行趋势与可能意图，提前给出侵入预警。',
     capabilityPoints: ['短时航迹外推', '区域侵入判定', '异常机动识别', '意图标签生成']
   },
@@ -58,6 +60,7 @@ export const AI_APP_SEED: AiAppItem[] = [
     lastInvokedAt: '2026-12-23 09:40:36',
     version: 'V3.0.2',
     status: '运行中',
+    triggerMode: '事件驱动',
     description: '在规则判级基础上融合多维特征给出智能研判结论，并输出可追溯的判级依据与证据链。',
     capabilityPoints: ['多维特征融合', '规则-模型联合判级', '判级依据生成', '证据链追溯']
   },
@@ -76,6 +79,7 @@ export const AI_APP_SEED: AiAppItem[] = [
     lastInvokedAt: '2026-12-22 21:16:04',
     version: 'V1.4.0',
     status: '运行中',
+    triggerMode: '事件驱动',
     description: '识别多机协同编队与蜂群特征，辅助选择激光/高功率微波类处置预案。',
     capabilityPoints: ['编队聚类', '协同机动检测', '规模估计', '处置模式建议']
   },
@@ -94,6 +98,7 @@ export const AI_APP_SEED: AiAppItem[] = [
     lastInvokedAt: '2026-12-23 09:38:11',
     version: 'V2.1.3',
     status: '运行中',
+    triggerMode: '人工触发',
     description: '对光电跟踪画面做目标检测与外形复核，降低雷达/无线侦测虚警。',
     capabilityPoints: ['小目标检测', '外形特征比对', '虚警抑制', '截图证据归档']
   },
@@ -112,6 +117,7 @@ export const AI_APP_SEED: AiAppItem[] = [
     lastInvokedAt: '2026-12-23 09:36:47',
     version: 'V1.6.1',
     status: '运行中',
+    triggerMode: '事件驱动',
     description: '结合态势与设备状态推荐处置预案，输出匹配度与理由，由指挥员人工确认后执行。',
     capabilityPoints: ['预案特征匹配', '设备可用性校验', '历史效果回放', '人工确认闭环']
   },
@@ -130,6 +136,7 @@ export const AI_APP_SEED: AiAppItem[] = [
     lastInvokedAt: '2026-12-22 18:05:22',
     version: 'V1.2.0',
     status: '已停用',
+    triggerMode: '周期触发',
     description: '归档阶段自动整理事件过程与处置成效，生成复盘摘要供人工修订。',
     capabilityPoints: ['过程归纳', '关键节点抽取', '成效对比', '改进建议生成']
   }
@@ -257,6 +264,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
       ['光电复核', 'EO-03 · 旋翼外形特征命中', '光电 EO-03'],
       ['名单比对', '识别码未命中白名单', '黑白名单库']
     ]),
+    triggerSource: '自动触发',
     reviewStatus: '已确认',
     reviewer: '值班指挥员',
     reviewedAt: '2026-12-23 09:43:02'
@@ -278,6 +286,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
       ['机动特征', '持续小角度修正、无明显规避', '航迹序列'],
       ['区域语义', '核岛方向、优先级 90', '区域管理']
     ]),
+    triggerSource: '自动触发',
     reviewStatus: '待复核'
   },
   {
@@ -298,6 +307,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
       ['名单类型', '未知目标，未命中白名单', '黑白名单库'],
       ['时间语义', '按来源标注，北京时间已对齐', '数据契约']
     ]),
+    triggerSource: '试运行',
     reviewStatus: '已确认',
     reviewer: '值班指挥员',
     reviewedAt: '2026-12-23 09:44:11'
@@ -318,6 +328,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
       ['小目标检测', '12/12 帧稳定检出', '光电 EO-03'],
       ['外形比对', '旋翼布局与 Mavic 3 系列一致', '图像特征库']
     ]),
+    triggerSource: '自动触发',
     reviewStatus: '已确认',
     reviewer: '值班指挥员',
     reviewedAt: '2026-12-23 09:39:20'
@@ -339,6 +350,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
       ['设备可用性', '驱离设备 D-02 在线', '设备运行监控'],
       ['历史效果', '同类场景 23 次，成功率 0.87', '历史事件']
     ]),
+    triggerSource: '自动触发',
     reviewStatus: '待复核'
   },
   {
@@ -358,6 +370,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
       ['协同机动', '速度一致性 0.93、航向同步', '航迹序列'],
       ['蜂群维度', '同时探测机数 ≥ 3', '威胁评估规则']
     ]),
+    triggerSource: '自动触发',
     reviewStatus: '已确认',
     reviewer: '值班指挥员',
     reviewedAt: '2026-12-22 21:18:37'
@@ -378,6 +391,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
       ['过程归纳', '14 个过程节点归并 5 阶段', '事件过程记录'],
       ['成效对比', '处置回执 3/3 成功', '历史事件']
     ]),
+    triggerSource: '试运行',
     reviewStatus: '已确认',
     reviewer: '值班指挥员',
     reviewedAt: '2026-12-22 18:09:05'
@@ -398,6 +412,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
       ['ADS-B', '广播识别码命中白名单', 'ADS-B 接收'],
       ['雷达点迹', 'R-02 · 航迹稳定', '雷达 R-02']
     ]),
+    triggerSource: '自动触发',
     reviewStatus: '已驳回',
     reviewer: '值班指挥员',
     reviewedAt: '2026-12-22 16:35:41'
@@ -418,6 +433,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
       ['航迹外推', '30s 预测点仍在预警区外', '区域管理'],
       ['机动特征', '等速圆周修正', '航迹序列']
     ]),
+    triggerSource: '自动触发',
     reviewStatus: '已确认',
     reviewer: '值班指挥员',
     reviewedAt: '2026-12-22 14:22:10'
@@ -438,6 +454,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
       ['名单类型', '黑名单目标命中', '黑白名单库'],
       ['区域类型', '外围监测区 → 识别处置区方向', '区域管理']
     ]),
+    triggerSource: '自动触发',
     reviewStatus: '已确认',
     reviewer: '值班指挥员',
     reviewedAt: '2026-12-22 11:09:18'
@@ -458,6 +475,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
       ['外形比对', '翼型特征与鸟类样本一致', '图像特征库'],
       ['运动特征', '扑翼周期性明显', '光电 EO-01']
     ]),
+    triggerSource: '自动触发',
     reviewStatus: '已确认',
     reviewer: '值班指挥员',
     reviewedAt: '2026-12-21 20:46:03'
@@ -478,6 +496,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
       ['气象条件', '小雨，光电复核权重下调', '气象接口'],
       ['设备可用性', '驱离设备 D-01 在线', '设备运行监控']
     ]),
+    triggerSource: '自动触发',
     reviewStatus: '待复核'
   }
 ]

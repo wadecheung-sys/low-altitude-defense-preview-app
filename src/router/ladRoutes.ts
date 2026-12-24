@@ -29,6 +29,8 @@ const messageCenterListPage = () => import('@/views/Lad/Message/MessageCenterLis
 const aiAppListPage = () => import('@/views/Lad/Ai/AiAppList.vue')
 const aiModelListPage = () => import('@/views/Lad/Ai/AiModelList.vue')
 const aiInferenceListPage = () => import('@/views/Lad/Ai/AiInferenceList.vue')
+const aiCapabilityMapPage = () => import('@/views/Lad/Ai/AiCapabilityMap.vue')
+const aiPlaybookListPage = () => import('@/views/Lad/Ai/AiPlaybookList.vue')
 
 function ladMeta(pageKey: string, extra: Partial<RouteMeta> = {}): RouteMeta {
   const base = getLadPageMeta(pageKey)
@@ -439,6 +441,22 @@ export const ladAsyncRouterMap: AppRouteRecordRaw[] = [
         component: aiInferenceListPage,
         meta: ladMeta('ai-inferences', {
           title: '智能研判记录'
+        })
+      },
+      {
+        path: 'capability',
+        name: 'LadAiCapability',
+        component: aiCapabilityMapPage,
+        meta: ladMeta('ai-capability', {
+          title: '能力地图'
+        })
+      },
+      {
+        path: 'playbooks',
+        name: 'LadAiPlaybooks',
+        component: aiPlaybookListPage,
+        meta: ladMeta('ai-playbooks', {
+          title: '演示剧本'
         })
       }
     ]

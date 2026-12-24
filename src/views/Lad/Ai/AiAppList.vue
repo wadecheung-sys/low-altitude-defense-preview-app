@@ -123,7 +123,7 @@ const crudSchemas = reactive<CrudSchema[]>([
       }
     },
     table: {
-      width: 120,
+      minWidth: 90,
       slots: {
         default: ({ row }: { row: AiAppItem }) => (
           <ElTag size="small" effect="light" type="primary">
@@ -146,7 +146,7 @@ const crudSchemas = reactive<CrudSchema[]>([
         style: { width: '100%' }
       }
     },
-    table: { width: 100, align: 'center' }
+    table: { minWidth: 76, align: 'center' }
   },
   {
     field: 'status',
@@ -162,7 +162,7 @@ const crudSchemas = reactive<CrudSchema[]>([
       }
     },
     table: {
-      width: 96,
+      minWidth: 84,
       slots: {
         default: ({ row }: { row: AiAppItem }) => (
           <ElTag
@@ -178,29 +178,17 @@ const crudSchemas = reactive<CrudSchema[]>([
     }
   },
   {
-    field: 'appCode',
-    label: UI.appCode,
-    search: { hidden: true },
-    table: { width: 140, showOverflowTooltip: true }
-  },
-  {
     field: 'appName',
     label: UI.appName,
     search: { hidden: true },
-    table: { minWidth: 170, showOverflowTooltip: true }
-  },
-  {
-    field: 'modelName',
-    label: UI.modelName,
-    search: { hidden: true },
-    table: { minWidth: 190, showOverflowTooltip: true }
+    table: { minWidth: 150, showOverflowTooltip: true }
   },
   {
     field: 'confidence',
     label: UI.confidence,
     search: { hidden: true },
     table: {
-      width: 160,
+      minWidth: 130,
       slots: {
         default: ({ row }: { row: AiAppItem }) => (
           <div class="ai-cell-confidence">
@@ -215,18 +203,6 @@ const crudSchemas = reactive<CrudSchema[]>([
         )
       }
     }
-  },
-  {
-    field: 'invokeCount',
-    label: UI.invokeCount,
-    search: { hidden: true },
-    table: { width: 100, align: 'center' }
-  },
-  {
-    field: 'lastInvokedAt',
-    label: UI.lastInvokedAt,
-    search: { hidden: true },
-    table: { width: 170 }
   },
   {
     field: 'enabled',
@@ -303,7 +279,10 @@ onMounted(loadOverview)
       <div class="ai-overview__item">
         <span class="ai-overview__label">待人工复核</span>
         <strong>{{ overview?.pendingReviewCount ?? '—' }}</strong>
-        <span class="ai-overview__sub">条结论待确认</span>
+        <span class="ai-overview__sub">
+          采纳率 {{ overview?.adoptionRate ?? '—' }}%（{{ overview?.reviewedCount ?? '—' }}
+          条已复核）
+        </span>
       </div>
     </div>
 

@@ -2,7 +2,8 @@ import {
   AI_CAPABILITY_CATEGORIES,
   AI_REVIEW_STATUSES,
   AI_RUN_STATUSES,
-  AI_STAGES
+  AI_STAGES,
+  AI_TRIGGER_SOURCES
 } from '@/api/lad/ai/types'
 import { allOption } from '../shared/ladOptionConstants'
 
@@ -24,6 +25,10 @@ export const aiStatusOptions = [
 export const aiReviewOptions = [
   allOption,
   ...AI_REVIEW_STATUSES.map((item) => ({ label: item, value: item }))
+]
+export const aiTriggerSourceOptions = [
+  allOption,
+  ...AI_TRIGGER_SOURCES.map((item) => ({ label: item, value: item }))
 ]
 
 export function aiAppOptions(apps: { id: string; appName: string }[]) {
@@ -68,6 +73,8 @@ export const UI = {
   conclusion: 'AI 研判结论',
   latency: '推理耗时',
   reviewStatus: '人工复核',
+  triggerSource: '触发来源',
+  review: '复核',
   evidence: '证据链'
 } as const
 

@@ -134,6 +134,20 @@ export const LAD_PAGE_META: Record<string, LadPageMeta> = {
     styleKernel: ['style-kernel/list-page-core.md'],
     phaseNote: '智能研判记录与证据链、人工复核状态（演示态模拟数据）。'
   },
+  'ai-capability': {
+    pageKey: 'ai-capability',
+    pageType: 'list',
+    reqModule: '10-能力地图',
+    styleKernel: ['style-kernel/list-page-core.md'],
+    phaseNote: '环节×类别覆盖矩阵、触发方式、数据源接入与规划中能力（演示态模拟数据）。'
+  },
+  'ai-playbooks': {
+    pageKey: 'ai-playbooks',
+    pageType: 'list',
+    reqModule: '10-剧本',
+    styleKernel: ['style-kernel/list-page-core.md'],
+    phaseNote: '典型场景剧本一键串联多应用，链路上下文写入研判记录（演示态模拟数据）。'
+  },
   'system-params': {
     pageKey: 'system-params',
     pageType: 'list',

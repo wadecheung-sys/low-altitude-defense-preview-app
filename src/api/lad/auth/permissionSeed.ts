@@ -448,6 +448,66 @@ export const LAD_PERMISSION_SEED: AuthPermissionNode[] = [
                 nodeType: 'button',
                 sort: 1,
                 status: 'enabled'
+              },
+              {
+                id: 'pm-ai-inferences-review',
+                parentId: 'pm-ai-inferences',
+                name: '人工复核',
+                permCode: 'lad:ai:inferences:review',
+                nodeType: 'button',
+                sort: 2,
+                status: 'enabled'
+              }
+            ]
+          },
+          {
+            id: 'pm-ai-capability',
+            parentId: 'pm-ai',
+            name: '能力地图',
+            permCode: 'lad:ai:capability',
+            nodeType: 'menu',
+            path: '/lad/ai/capability',
+            sort: 4,
+            status: 'enabled',
+            children: [
+              {
+                id: 'pm-ai-capability-view',
+                parentId: 'pm-ai-capability',
+                name: '查看',
+                permCode: 'lad:ai:capability:view',
+                nodeType: 'button',
+                sort: 1,
+                status: 'enabled'
+              }
+            ]
+          },
+          {
+            id: 'pm-ai-playbooks',
+            parentId: 'pm-ai',
+            name: '演示剧本',
+            permCode: 'lad:ai:playbooks',
+            nodeType: 'menu',
+            path: '/lad/ai/playbooks',
+            sort: 5,
+            status: 'enabled',
+            children: [
+              {
+                id: 'pm-ai-playbooks-view',
+                parentId: 'pm-ai-playbooks',
+                name: '查看',
+                permCode: 'lad:ai:playbooks:view',
+                nodeType: 'button',
+                sort: 1,
+                status: 'enabled'
+              },
+              {
+                id: 'pm-ai-playbooks-run',
+                parentId: 'pm-ai-playbooks',
+                name: '一键运行',
+                permCode: 'lad:ai:playbooks:run',
+                nodeType: 'button',
+                sort: 2,
+                status: 'enabled'
               }
             ]
           }
