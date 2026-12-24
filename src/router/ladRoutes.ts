@@ -410,7 +410,7 @@ export const ladAsyncRouterMap: AppRouteRecordRaw[] = [
   {
     path: '/lad/ai',
     component: Layout,
-    redirect: '/lad/ai/apps',
+    redirect: '/lad/ai/capability',
     name: 'LadAi',
     meta: {
       title: 'AI 智能应用',
@@ -419,6 +419,14 @@ export const ladAsyncRouterMap: AppRouteRecordRaw[] = [
       reqModule: '10'
     },
     children: [
+      {
+        path: 'capability',
+        name: 'LadAiCapability',
+        component: aiCapabilityMapPage,
+        meta: ladMeta('ai-capability', {
+          title: '能力总览'
+        })
+      },
       {
         path: 'apps',
         name: 'LadAiApps',
@@ -436,27 +444,19 @@ export const ladAsyncRouterMap: AppRouteRecordRaw[] = [
         })
       },
       {
-        path: 'inferences',
-        name: 'LadAiInferences',
-        component: aiInferenceListPage,
-        meta: ladMeta('ai-inferences', {
-          title: '智能研判记录'
-        })
-      },
-      {
-        path: 'capability',
-        name: 'LadAiCapability',
-        component: aiCapabilityMapPage,
-        meta: ladMeta('ai-capability', {
-          title: '能力地图'
-        })
-      },
-      {
         path: 'playbooks',
         name: 'LadAiPlaybooks',
         component: aiPlaybookListPage,
         meta: ladMeta('ai-playbooks', {
           title: '测试数据集'
+        })
+      },
+      {
+        path: 'inferences',
+        name: 'LadAiInferences',
+        component: aiInferenceListPage,
+        meta: ladMeta('ai-inferences', {
+          title: '智能研判记录'
         })
       }
     ]

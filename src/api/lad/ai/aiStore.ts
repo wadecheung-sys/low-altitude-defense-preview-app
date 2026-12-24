@@ -164,6 +164,12 @@ export function queryAiInferences(query: AiQuery): AiListResult<AiInferenceItem>
     )
   }
   if (query.appId?.trim()) rows = rows.filter((item) => item.appId === query.appId)
+  if (query.stage?.trim()) {
+    const stageAppIds = new Set(
+      apps.filter((item) => item.stage === query.stage).map((item) => item.id)
+    )
+    rows = rows.filter((item) => stageAppIds.has(item.appId))
+  }
   if (query.reviewStatus?.trim())
     rows = rows.filter((item) => item.reviewStatus === query.reviewStatus)
   if (query.triggerSource?.trim())

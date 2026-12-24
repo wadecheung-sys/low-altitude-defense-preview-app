@@ -137,9 +137,10 @@ export const LAD_PAGE_META: Record<string, LadPageMeta> = {
   'ai-capability': {
     pageKey: 'ai-capability',
     pageType: 'list',
-    reqModule: '10-能力地图',
+    reqModule: '10-能力总览',
     styleKernel: ['style-kernel/list-page-core.md'],
-    phaseNote: '环节×类别覆盖矩阵、触发方式、数据源接入与规划中能力（演示态模拟数据）。'
+    phaseNote:
+      '按事件闭环组织 AI 能力，说明介入时机、业务产出、人工接管与记录入口（演示态模拟数据）。'
   },
   'ai-playbooks': {
     pageKey: 'ai-playbooks',

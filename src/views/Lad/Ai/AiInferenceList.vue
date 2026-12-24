@@ -1,5 +1,6 @@
 <script setup lang="tsx">
 import { onMounted, reactive, ref, unref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ElAlert,
   ElDescriptions,
@@ -21,6 +22,7 @@ import {
   UI,
   aiAppOptions,
   aiReviewOptions,
+  aiStageOptions,
   aiTriggerSourceOptions,
   reviewTagType
 } from './aiConstants'
@@ -30,7 +32,10 @@ import { allOption } from '../shared/ladOptionConstants'
 
 defineOptions({ name: 'LadAiInferenceList' })
 
+const route = useRoute()
+const router = useRouter()
 const searchParams = ref<Recordable>({})
+const routeFilterText = ref('')
 const drawerVisible = ref(false)
 const activeRow = ref<AiInferenceItem | null>(null)
 const reviewVisible = ref(false)
@@ -42,11 +47,16 @@ const openReview = (row: AiInferenceItem) => {
   reviewVisible.value = true
 }
 
-const setSearchParams = (params: Recordable) => {
+const setSearchParams = (params: Recordable, preserveRoute = false) => {
+  if (!preserveRoute) {
+    routeFilterText.value = ''
+    if (Object.keys(route.query).length) router.replace({ path: route.path })
+  }
   const range = params.timeRange as string[] | undefined
   searchParams.value = {
     keyword: params.keyword?.trim() || undefined,
     appId: !params.appId || params.appId === allOption.value ? undefined : params.appId,
+    stage: !params.stage || params.stage === allOption.value ? undefined : params.stage,
     reviewStatus:
       !params.reviewStatus || params.reviewStatus === allOption.value
         ? undefined
@@ -108,6 +118,21 @@ const crudSchemas = reactive<CrudSchema[]>([
         options: appOptions,
         clearable: true,
         filterable: true,
+        placeholder: '全部',
+        style: { width: '100%' }
+      }
+    },
+    table: { hidden: true }
+  },
+  {
+    field: 'stage',
+    label: '业务环节',
+    search: {
+      component: 'Select',
+      colProps: AI_SEARCH_COL,
+      componentProps: {
+        options: aiStageOptions,
+        clearable: true,
         placeholder: '全部',
         style: { width: '100%' }
       }
@@ -244,15 +269,46 @@ const crudSchemas = reactive<CrudSchema[]>([
 
 const { allSchemas } = useCrudSchemas(crudSchemas)
 
+const queryText = (value: unknown) => (typeof value === 'string' ? value : undefined)
+
+function applyRouteFilters() {
+  const initial = {
+    keyword: queryText(route.query.keyword),
+    appId: queryText(route.query.appId),
+    stage: queryText(route.query.stage),
+    reviewStatus: queryText(route.query.reviewStatus)
+  }
+  const labels = [
+    initial.stage && `环节：${initial.stage}`,
+    initial.appId &&
+      `应用：${appOptions.value.find((item) => item.value === initial.appId)?.label || initial.appId}`,
+    initial.reviewStatus && `状态：${initial.reviewStatus}`,
+    initial.keyword && `目标：${initial.keyword}`
+  ].filter(Boolean)
+  if (!labels.length) return
+  setSearchParams(initial, true)
+  routeFilterText.value = `已应用能力总览筛选（${labels.join(' / ')}）`
+}
+
+function clearRouteFilters() {
+  router.replace({ path: route.path })
+  setSearchParams({}, true)
+}
+
 onMounted(async () => {
   const res = await getAiAppListApi({ pageIndex: 1, pageSize: 100 })
   appOptions.value = aiAppOptions(res.data.list)
+  applyRouteFilters()
 })
 </script>
 
 <template>
   <ContentWrap>
     <Search :schema="allSchemas.searchSchema" @search="setSearchParams" @reset="setSearchParams" />
+    <div v-if="routeFilterText" class="ai-inf-route-filter">
+      <span>{{ routeFilterText }}</span>
+      <BaseButton type="primary" link @click="clearRouteFilters">清除并查看全部</BaseButton>
+    </div>
     <div class="mb-10px">
       <BaseButton @click="getList">{{ UI.refresh }}</BaseButton>
     </div>
@@ -318,6 +374,20 @@ onMounted(async () => {
 </template>
 
 <style scoped lang="less">
+.ai-inf-route-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--el-color-primary-light-7);
+  border-radius: 6px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+}
+
 .ai-inf-detail {
   &__conclusion {
     margin: 0;

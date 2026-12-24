@@ -60,6 +60,7 @@ const visible = computed({
             :percentage="app.confidence"
             :stroke-width="12"
             :color="confidenceTagType(app.confidence) === 'success' ? '#67c23a' : '#409eff'"
+            :show-text="false"
           />
           <span class="ai-detail-block__value">{{ app.confidence }}%</span>
         </div>

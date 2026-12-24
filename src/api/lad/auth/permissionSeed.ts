@@ -386,7 +386,7 @@ export const LAD_PERMISSION_SEED: AuthPermissionNode[] = [
             permCode: 'lad:ai:apps',
             nodeType: 'menu',
             path: '/lad/ai/apps',
-            sort: 1,
+            sort: 2,
             status: 'enabled',
             children: [
               {
@@ -416,7 +416,7 @@ export const LAD_PERMISSION_SEED: AuthPermissionNode[] = [
             permCode: 'lad:ai:models',
             nodeType: 'menu',
             path: '/lad/ai/models',
-            sort: 2,
+            sort: 3,
             status: 'enabled',
             children: [
               {
@@ -437,7 +437,7 @@ export const LAD_PERMISSION_SEED: AuthPermissionNode[] = [
             permCode: 'lad:ai:inferences',
             nodeType: 'menu',
             path: '/lad/ai/inferences',
-            sort: 3,
+            sort: 5,
             status: 'enabled',
             children: [
               {
@@ -463,11 +463,11 @@ export const LAD_PERMISSION_SEED: AuthPermissionNode[] = [
           {
             id: 'pm-ai-capability',
             parentId: 'pm-ai',
-            name: '能力地图',
+            name: '能力总览',
             permCode: 'lad:ai:capability',
             nodeType: 'menu',
             path: '/lad/ai/capability',
-            sort: 4,
+            sort: 1,
             status: 'enabled',
             children: [
               {
@@ -488,7 +488,7 @@ export const LAD_PERMISSION_SEED: AuthPermissionNode[] = [
             permCode: 'lad:ai:playbooks',
             nodeType: 'menu',
             path: '/lad/ai/playbooks',
-            sort: 5,
+            sort: 4,
             status: 'enabled',
             children: [
               {
