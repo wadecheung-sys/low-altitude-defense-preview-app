@@ -106,6 +106,9 @@ const canvasPaintItems = computed(() =>
   })
 )
 
+/** 内部会议决定：新增/编辑区域的「绘制数据」读数区暂不展示；保留读数与数值录入能力，改为 true 即可恢复。 */
+const SHOW_SHAPE_READOUT = false
+
 /** 当前范围图形的绘制数据读数，随绘制/拖拽实时更新。 */
 const shapeReadout = computed(() => buildShapeReadout(form.value.shapes[0] ?? null))
 
@@ -413,7 +416,7 @@ watch(
           </div>
         </ElForm>
 
-        <section class="area-readout" aria-label="绘制数据">
+        <section v-if="SHOW_SHAPE_READOUT" class="area-readout" aria-label="绘制数据">
           <div class="area-edit-panel__title">绘制数据</div>
           <p v-if="!shapeReadout" class="area-readout__empty">
             尚未绘制范围图形。选择上方工具并在右侧地图绘制后，此处可查看并精确录入坐标与尺寸。
