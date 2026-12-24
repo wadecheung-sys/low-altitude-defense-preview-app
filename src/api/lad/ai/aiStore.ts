@@ -27,17 +27,96 @@ import type {
  * 用于内部演示时呈现完整的「调用 → 推理 → 结论 → 记录 → 复核」闭环。
  */
 
-const apps: AiAppItem[] = AI_APP_SEED.map((item) => ({ ...item }))
+const DAY_MS = 24 * 3600 * 1000
+/** 种子数据的基准日：种子时间以此为锚整体平移，使「今日研判」在任意日期演示都成立 */
+const SEED_DAY = '2026-12-23'
+const STORAGE_KEY = 'lad-ai-session-v1'
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const dayText = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+function nowText(): string {
+  const d = new Date()
+  return `${dayText(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+/** 种子基准日相对今天的偏移天数；种子中 12-23 的记录因此落在今天，12-22 落在昨天 */
+const DAY_SHIFT = Math.round(
+  (new Date(`${dayText(new Date())}T00:00:00`).getTime() -
+    new Date(`${SEED_DAY}T00:00:00`).getTime()) /
+    DAY_MS
+)
+
+function shiftDateTime(text: string | undefined): string | undefined {
+  if (!text || !DAY_SHIFT) return text
+  const d = new Date(text.replace(' ', 'T'))
+  if (Number.isNaN(d.getTime())) return text
+  const shifted = new Date(d.getTime() + DAY_SHIFT * DAY_MS)
+  return `${dayText(shifted)} ${pad(shifted.getHours())}:${pad(shifted.getMinutes())}:${pad(shifted.getSeconds())}`
+}
+
+const apps: AiAppItem[] = AI_APP_SEED.map((item) => ({
+  ...item,
+  lastInvokedAt: shiftDateTime(item.lastInvokedAt) || item.lastInvokedAt
+}))
 const models: AiModelItem[] = AI_MODEL_SEED.map((item) => ({ ...item }))
-const inferences: AiInferenceItem[] = AI_INFERENCE_SEED.map((item) => ({ ...item }))
+const inferences: AiInferenceItem[] = AI_INFERENCE_SEED.map((item) => ({
+  ...item,
+  inferredAt: shiftDateTime(item.inferredAt) || item.inferredAt,
+  reviewedAt: shiftDateTime(item.reviewedAt)
+}))
 
 let inferenceSeq = inferences.length
 let sessionInferenceCount = 0
-/** 演示态种子数据的当日基准，新写入的研判按会话增量叠加，保证统计单调增长 */
-const SEED_DAY = '2026-12-23'
-const SEED_DAY_COUNT = AI_INFERENCE_SEED.filter((item) =>
-  item.inferredAt.startsWith(SEED_DAY)
+const SEED_DAY_COUNT = inferences.filter((item) =>
+  item.inferredAt.startsWith(dayText(new Date()))
 ).length
+
+interface AiSessionSnapshot {
+  day: string
+  inferenceSeq: number
+  sessionInferenceCount: number
+  apps: AiAppItem[]
+  inferences: AiInferenceItem[]
+}
+
+/**
+ * 会话持久化：当天内刷新页面不丢失试运行记录、复核结果与启停状态；
+ * 跨天自动回到种子数据（重新按当天平移），避免演示时日期口径错乱。
+ */
+function restoreSession() {
+  try {
+    if (typeof sessionStorage === 'undefined') return
+    const raw = sessionStorage.getItem(STORAGE_KEY)
+    if (!raw) return
+    const snapshot = JSON.parse(raw) as AiSessionSnapshot
+    if (snapshot.day !== dayText(new Date())) return
+    apps.splice(0, apps.length, ...snapshot.apps)
+    inferences.splice(0, inferences.length, ...snapshot.inferences)
+    inferenceSeq = snapshot.inferenceSeq
+    sessionInferenceCount = snapshot.sessionInferenceCount
+  } catch {
+    /* 快照损坏时忽略，回退到种子数据 */
+  }
+}
+
+function persistSession() {
+  try {
+    if (typeof sessionStorage === 'undefined') return
+    const snapshot: AiSessionSnapshot = {
+      day: dayText(new Date()),
+      inferenceSeq,
+      sessionInferenceCount,
+      apps,
+      inferences
+    }
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot))
+  } catch {
+    /* 存储不可用或超限时忽略，不影响当次演示 */
+  }
+}
+
+restoreSession()
 
 function paginate<T>(rows: T[], query: AiQuery): AiListResult<T> {
   const pageIndex = Number(query.pageIndex) || 1
@@ -110,11 +189,15 @@ export function toggleAiApp(id: string, enabled: boolean): boolean {
   const app = apps.find((item) => item.id === id)
   if (!app) return false
   app.status = enabled ? '运行中' : '已停用'
+  persistSession()
   return true
 }
 
 export function getAiOverview(): AiOverview {
-  const confidences = inferences.map((item) => item.confidence)
+  // 已驳回的结论不再计入平均置信度，避免被人工否定的样本抬高/拉低指标
+  const confidences = inferences
+    .filter((item) => item.reviewStatus !== '已驳回')
+    .map((item) => item.confidence)
   const reviewed = inferences.filter(
     (item) => item.reviewStatus === '已确认' || item.reviewStatus === '已驳回'
   )
@@ -131,12 +214,6 @@ export function getAiOverview(): AiOverview {
     adoptionRate: reviewed.length ? Number(((adopted / reviewed.length) * 100).toFixed(1)) : 0,
     reviewedCount: reviewed.length
   }
-}
-
-function nowText(): string {
-  const d = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
 const CONCLUSION_TEMPLATES: Record<string, string> = {
@@ -191,9 +268,14 @@ function buildEvidence(app: AiAppItem, targetId: string): AiEvidenceItem[] {
 
 export function runAiInference(input: AiRunInput): AiRunResult | undefined {
   const app = apps.find((item) => item.id === input.appId)
-  if (!app) return undefined
+  // 已停用的应用 / 模型不参与推理，「停用」必须在业务上真正生效
+  if (!app || app.status !== '运行中') return undefined
   const model = models.find((item) => item.id === app.modelId)
+  if (model && model.status !== '运行中') return undefined
   const targetId = input.targetId?.trim() || `UAV-${Date.now().toString().slice(-8)}`
+  const duplicated = inferences.some(
+    (item) => item.appId === app.id && item.targetId === targetId && item.reviewStatus === '待复核'
+  )
   const steps: AiRunStep[] = [
     {
       title: '数据接入与对齐',
@@ -255,6 +337,7 @@ export function runAiInference(input: AiRunInput): AiRunResult | undefined {
   app.invokeCount += 1
   app.lastInvokedAt = inferredAt
   sessionInferenceCount += 1
+  persistSession()
   return {
     inferenceId,
     appName: app.appName,
@@ -264,7 +347,8 @@ export function runAiInference(input: AiRunInput): AiRunResult | undefined {
     confidence,
     latencyMs,
     evidence,
-    steps
+    steps,
+    duplicated
   }
 }
 
@@ -277,6 +361,7 @@ export function reviewAiInference(input: AiReviewInput): AiInferenceItem | undef
   item.reviewedAt = nowText()
   item.reviewOpinion = input.reviewOpinion?.trim() || undefined
   item.feedbackTag = input.feedbackTag
+  persistSession()
   return item
 }
 
@@ -297,6 +382,7 @@ export function runAiPlaybook(playbookId: string): AiPlaybookResult | undefined 
   const playbook = getAiPlaybook(playbookId)
   if (!playbook) return undefined
   const steps: AiPlaybookStepResult[] = []
+  const skippedSteps: string[] = []
   let chainContext = ''
   for (const step of playbook.steps) {
     const result = runAiInference({
@@ -307,7 +393,13 @@ export function runAiPlaybook(playbookId: string): AiPlaybookResult | undefined 
       chainContext: chainContext || undefined,
       triggerSource: '测试数据集'
     })
-    if (!result) continue
+    if (!result) {
+      // 应用已停用等原因导致未执行时显式记录，避免链路「少了一步」却无人察觉
+      skippedSteps.push(
+        `${step.stage} · ${getAiAppById(step.appId)?.appName ?? step.appId}（未执行：应用或模型已停用）`
+      )
+      continue
+    }
     const record = getAiInferenceById(result.inferenceId)
     steps.push({
       appId: step.appId,
@@ -317,16 +409,19 @@ export function runAiPlaybook(playbookId: string): AiPlaybookResult | undefined 
       conclusion: result.conclusion,
       confidence: result.confidence,
       latencyMs: result.latencyMs,
-      inputSummary: record?.inputSummary ?? ''
+      inputSummary: record?.inputSummary ?? '',
+      expected: step.expected
     })
     chainContext = result.conclusion
   }
   return {
     playbookId: playbook.id,
     playbookName: playbook.name,
+    expected: playbook.expected,
     targetId: playbook.targetId,
     eventId: playbook.eventId,
     steps,
-    totalLatencyMs: steps.reduce((sum, step) => sum + step.latencyMs, 0)
+    totalLatencyMs: steps.reduce((sum, step) => sum + step.latencyMs, 0),
+    skippedSteps: skippedSteps.length ? skippedSteps : undefined
   }
 }

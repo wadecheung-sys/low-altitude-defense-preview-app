@@ -238,7 +238,12 @@ const crudSchemas = reactive<CrudSchema[]>([
             <BaseButton type="success" onClick={() => openDetail(row)}>
               {UI.detail}
             </BaseButton>
-            <BaseButton type="primary" class="ml-8px" onClick={() => openRun(row)}>
+            <BaseButton
+              type="primary"
+              class="ml-8px"
+              disabled={row.status !== '运行中'}
+              onClick={() => openRun(row)}
+            >
               {UI.run}
             </BaseButton>
           </>

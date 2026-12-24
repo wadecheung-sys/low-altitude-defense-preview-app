@@ -53,7 +53,12 @@ defineProps<{
           <span>威胁等级评估模型 V3.0.2 · 多维特征联合判级</span>
           <strong>置信度 94.7%</strong>
         </div>
-        <ElProgress :percentage="94.7" :stroke-width="7" class="threat-simulate-result__ai-bar" />
+        <ElProgress
+          :percentage="94.7"
+          :stroke-width="7"
+          :show-text="false"
+          class="threat-simulate-result__ai-bar"
+        />
         <p class="threat-simulate-result__ai-text">
           智能研判结论与命中规则一致：{{
             threatLevelForRule(result.rule)

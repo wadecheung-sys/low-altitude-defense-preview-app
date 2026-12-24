@@ -36,7 +36,32 @@ async function loadRecords() {
   records.value = res.data.list
 }
 
-const latest = computed(() => records.value[0])
+/**
+ * 结论采信顺序：人工已确认 > 待复核 > 其他（含已驳回）。
+ * 被人工驳回的结论不得再以「推理完成」姿态作为有效结论展示。
+ */
+const latest = computed(
+  () =>
+    records.value.find((row) => row.reviewStatus === '已确认') ||
+    records.value.find((row) => row.reviewStatus === '待复核') ||
+    records.value[0]
+)
+
+const statusTag = computed(() => {
+  if (!latest.value) return { type: 'info' as const, text: '实时研判 · 未写入记录' }
+  if (latest.value.reviewStatus === '已确认')
+    return { type: 'success' as const, text: '人工已确认' }
+  if (latest.value.reviewStatus === '已驳回')
+    return { type: 'danger' as const, text: '已被人工驳回' }
+  return { type: 'warning' as const, text: '待人工复核' }
+})
+
+const alertType = computed(() => {
+  if (!latest.value) return 'info' as const
+  if (latest.value.reviewStatus === '已确认') return 'success' as const
+  if (latest.value.reviewStatus === '已驳回') return 'error' as const
+  return 'warning' as const
+})
 
 /** 演示态兜底：无历史研判记录时，按当前事件字段生成智能研判结论，保证演示不空 */
 const fallback = computed(() => {
@@ -73,7 +98,9 @@ watch(() => props.targetId, loadRecords)
     <div class="ai-assessment__bar">
       <div>
         <span class="ai-assessment__title">AI 智能研判</span>
-        <ElTag type="success" size="small" effect="dark" round class="ml-8px">模型推理完成</ElTag>
+        <ElTag :type="statusTag.type" size="small" effect="dark" round class="ml-8px">
+          {{ statusTag.text }}
+        </ElTag>
         <span class="ai-assessment__model">{{ modelName }}</span>
       </div>
       <div>
@@ -85,18 +112,30 @@ watch(() => props.targetId, loadRecords)
     </div>
 
     <ElAlert
-      type="success"
+      :type="alertType"
       :closable="false"
       show-icon
-      title="研判结论"
+      :title="latest ? `研判结论（记录 ${latest.id}）` : '研判结论（实时生成，未写入研判记录）'"
       class="ai-assessment__alert"
     >
       <p class="ai-assessment__conclusion">{{ conclusion }}</p>
     </ElAlert>
 
+    <div v-if="latest" class="ai-assessment__review">
+      <ElTag size="small" effect="light" :type="reviewTagType(latest.reviewStatus)">
+        {{ latest.reviewStatus }}
+      </ElTag>
+      <span v-if="latest.reviewer">复核人 {{ latest.reviewer }}</span>
+      <span v-if="latest.reviewedAt">复核时间 {{ latest.reviewedAt }}</span>
+      <ElTag v-if="latest.feedbackTag" size="small" effect="light" type="warning">
+        {{ latest.feedbackTag }}
+      </ElTag>
+      <span v-if="latest.reviewOpinion">意见：{{ latest.reviewOpinion }}</span>
+    </div>
+
     <div class="ai-assessment__metrics">
       <span>结论置信度</span>
-      <ElProgress :percentage="confidence" :stroke-width="10" />
+      <ElProgress :percentage="confidence" :stroke-width="10" :show-text="false" />
       <strong>{{ confidence }}%</strong>
       <span class="ai-assessment__time">研判时间 {{ inferredAt }}</span>
     </div>
@@ -170,6 +209,16 @@ watch(() => props.targetId, loadRecords)
     margin: 0;
     font-size: 13px;
     line-height: 1.6;
+  }
+
+  &__review {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
   }
 
   &__metrics {

@@ -273,7 +273,7 @@ onMounted(async () => {
         </ElAlert>
         <div class="ai-inf-detail__confidence">
           <span>结论置信度</span>
-          <ElProgress :percentage="activeRow.confidence" :stroke-width="10" />
+          <ElProgress :percentage="activeRow.confidence" :stroke-width="10" :show-text="false" />
           <strong>{{ activeRow.confidence }}%</strong>
         </div>
         <ElDescriptions :column="1" border size="small">

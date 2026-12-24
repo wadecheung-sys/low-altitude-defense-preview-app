@@ -141,6 +141,8 @@ export interface AiRunResult {
   latencyMs: number
   evidence: AiEvidenceItem[]
   steps: AiRunStep[]
+  /** 同目标同应用已存在待复核记录时置位，提示本次为重复研判 */
+  duplicated?: boolean
 }
 
 export interface AiOverview {
@@ -180,6 +182,8 @@ export interface AiPlaybookStep {
   scenarioId: string
   stage: AiStage
   note: string
+  /** 该用例步骤的预期输出，用于与实际研判结论对照（是否符合预期由人工复核确认） */
+  expected?: string
 }
 
 export interface AiPlaybookItem {
@@ -188,6 +192,8 @@ export interface AiPlaybookItem {
   name: string
   situation: string
   description: string
+  /** 整条用例的预期结论（期望判级 / 期望链路产出） */
+  expected?: string
   targetId: string
   eventId: string
   steps: AiPlaybookStep[]
@@ -202,15 +208,21 @@ export interface AiPlaybookStepResult {
   confidence: number
   latencyMs: number
   inputSummary: string
+  /** 该步骤的预期输出，与实际结论并列展示 */
+  expected?: string
 }
 
 export interface AiPlaybookResult {
   playbookId: string
   playbookName: string
+  /** 整条用例的预期结论，与 steps 中的实际输出对照 */
+  expected?: string
   targetId: string
   eventId: string
   steps: AiPlaybookStepResult[]
   totalLatencyMs: number
+  /** 因应用已停用而跳过的步骤说明，避免「少了一步」无从察觉 */
+  skippedSteps?: string[]
 }
 
 export interface AiReviewInput {

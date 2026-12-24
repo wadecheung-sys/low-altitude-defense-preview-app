@@ -127,15 +127,15 @@ export const AI_APP_SEED: AiAppItem[] = [
     appName: '事件复盘摘要生成',
     category: '复盘摘要',
     stage: '结束',
-    modelId: 'ai-model-01',
-    modelName: '多源航迹融合识别模型',
+    modelId: 'ai-model-07',
+    modelName: '事件复盘摘要生成模型',
     inputContract: '事件过程记录、航迹、告警、处置回执、复核结论',
     outputConclusion: '事件摘要、关键时间线、处置成效与改进建议',
     confidence: 89.6,
     invokeCount: 214,
     lastInvokedAt: '2026-12-22 18:05:22',
     version: 'V1.2.0',
-    status: '已停用',
+    status: '运行中',
     triggerMode: '周期触发',
     description: '归档阶段自动整理事件过程与处置成效，生成复盘摘要供人工修订。',
     capabilityPoints: ['过程归纳', '关键节点抽取', '成效对比', '改进建议生成']
@@ -154,7 +154,7 @@ export const AI_MODEL_SEED: AiModelItem[] = [
     accuracy: 96.8,
     recall: 94.3,
     latencyMs: 86,
-    relatedAppIds: ['ai-app-01', 'ai-app-07'],
+    relatedAppIds: ['ai-app-01'],
     status: '运行中',
     updatedAt: '2026-12-20 14:22:10',
     description: '面向雷达、无线侦测、光电、ADS-B 的时空对齐与航迹关联，量纲与时间语义按来源标注。'
@@ -238,6 +238,22 @@ export const AI_MODEL_SEED: AiModelItem[] = [
     status: '运行中',
     updatedAt: '2026-12-17 15:30:08',
     description: '结合态势与资源状态推荐预案，结论须经指挥员人工确认后触发。'
+  },
+  {
+    id: 'ai-model-07',
+    modelCode: 'MDL-REPORT-007',
+    modelName: '事件复盘摘要生成模型',
+    modelType: '摘要生成',
+    version: 'V1.2.0',
+    inputContract: '事件过程节点、航迹序列、处置回执、人工复核结论',
+    outputContract: '事件摘要、关键时间线、处置成效、改进建议',
+    accuracy: 90.6,
+    recall: 88.4,
+    latencyMs: 210,
+    relatedAppIds: ['ai-app-07'],
+    status: '运行中',
+    updatedAt: '2026-12-22 18:20:41',
+    description: '面向归档阶段的过程归并与成效对比，摘要供人工修订后归档，不参与实时处置。'
   }
 ]
 
@@ -382,7 +398,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
     targetId: 'UAV-20261222-0026',
     appId: 'ai-app-07',
     appName: '事件复盘摘要生成',
-    modelName: '多源航迹融合识别模型',
+    modelName: '事件复盘摘要生成模型',
     inputSummary: '事件过程记录 14 节点、航迹 132 点、处置回执 3 条',
     conclusion: '生成复盘摘要：发现至处置结束 4 分 12 秒，处置链路无中断，建议优化光电接力时机',
     confidence: 89.9,

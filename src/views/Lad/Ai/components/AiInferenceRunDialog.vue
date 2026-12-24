@@ -71,6 +71,9 @@ const form = reactive({
 const lockedApp = computed(() => props.source !== 'toolbar' && !!props.appId)
 const lockContext = computed(() => props.source === 'incident')
 const currentApp = computed(() => apps.value.find((item) => item.id === form.appId))
+/** 自由试运行只允许选择运行中的应用；锁定入口若指向已停用应用则明确提示，不静默换应用 */
+const runnableApps = computed(() => apps.value.filter((item) => item.status === '运行中'))
+const appDisabled = computed(() => !!currentApp.value && currentApp.value.status !== '运行中')
 const customScenario = computed(() => form.scenarioId === AI_CUSTOM_SCENARIO_ID)
 const selectedScenarioSummary = computed(
   () => getAiScenarioPreset(form.appId, form.scenarioId)?.inputSummary || '按应用默认输入契约'
@@ -104,12 +107,9 @@ function resetScenario() {
 }
 
 async function loadApps() {
-  const res = await getAiAppListApi({ pageIndex: 1, pageSize: 100, status: '运行中' })
+  const res = await getAiAppListApi({ pageIndex: 1, pageSize: 100 })
   apps.value = res.data.list
-  form.appId =
-    props.appId && apps.value.some((item) => item.id === props.appId)
-      ? props.appId
-      : apps.value[0]?.id || ''
+  form.appId = props.appId || runnableApps.value[0]?.id || ''
   form.targetId = props.targetId?.trim() || 'UAV-20261223-0031'
   form.eventId = props.eventId?.trim() || 'EVT-20261223-0031'
   resetScenario()
@@ -127,6 +127,10 @@ const delay = (ms: number) => new Promise<void>((resolve) => window.setTimeout(r
 async function start() {
   if (!form.appId) {
     ElMessage.warning('请选择智能应用')
+    return
+  }
+  if (appDisabled.value) {
+    ElMessage.warning('该应用已停用，请先在智能应用目录启用后再试运行')
     return
   }
   running.value = true
@@ -149,7 +153,12 @@ async function start() {
   running.value = false
   if (result.value) {
     ElMessage.success('试运行完成，结论已写入研判记录')
+    if (result.value.duplicated) {
+      ElMessage.warning('同目标同应用已存在待复核记录，本次为重复研判，请先完成人工复核')
+    }
     emit('success')
+  } else {
+    ElMessage.warning('试运行未执行：应用或其关联模型已停用')
   }
 }
 
@@ -172,6 +181,14 @@ onMounted(loadApps)
     @closed="reset"
   >
     <ElAlert type="info" :closable="false" show-icon :title="sourceHint" class="ai-run-hint" />
+    <ElAlert
+      v-if="appDisabled"
+      type="warning"
+      :closable="false"
+      show-icon
+      title="该应用已停用，需先在智能应用目录启用后才能试运行"
+      class="ai-run-hint"
+    />
 
     <ElForm label-width="96px" class="ai-run-form">
       <ElFormItem label="智能应用">
@@ -186,7 +203,12 @@ onMounted(loadApps)
             placeholder="请选择智能应用"
             :disabled="running"
           >
-            <ElOption v-for="app in apps" :key="app.id" :label="app.appName" :value="app.id" />
+            <ElOption
+              v-for="app in runnableApps"
+              :key="app.id"
+              :label="app.appName"
+              :value="app.id"
+            />
           </ElSelect>
           <span class="ai-run-form__hint">调用 {{ currentApp?.modelName || '—' }}</span>
         </template>
@@ -258,7 +280,7 @@ onMounted(loadApps)
 
       <div class="ai-run-confidence">
         <span>结论置信度</span>
-        <ElProgress :percentage="result.confidence" :stroke-width="10" />
+        <ElProgress :percentage="result.confidence" :stroke-width="10" :show-text="false" />
         <strong>{{ result.confidence }}%</strong>
       </div>
 
@@ -267,7 +289,7 @@ onMounted(loadApps)
 
     <template #footer>
       <ElButton @click="visible = false">关闭</ElButton>
-      <ElButton type="primary" :loading="running" @click="start">
+      <ElButton type="primary" :loading="running" :disabled="appDisabled" @click="start">
         {{ result ? '重新试运行' : '开始试运行' }}
       </ElButton>
     </template>

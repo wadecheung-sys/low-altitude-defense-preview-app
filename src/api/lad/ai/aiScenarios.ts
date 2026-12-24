@@ -46,6 +46,18 @@ export const AI_SCENARIO_PRESETS: Record<string, AiScenarioPreset[]> = {
       ])
     },
     {
+      id: 'fuse-swarm',
+      label: '多目标关联 · 4 机编队',
+      inputSummary: '雷达 R-01 点迹群 / 无线侦测 W-02 多链路 / 光电 EO-03 多目标框选',
+      conclusion: '多源观测关联出 4 个独立目标，航迹簇间距稳定，均未命中白名单',
+      confidence: 95.4,
+      evidence: ev([
+        ['点迹聚类', 'R-01 点迹群分为 4 条稳定航迹', '雷达 R-01'],
+        ['多链路侦测', 'W-02 同时捕获 4 条遥控链路', '无线侦测 W-02'],
+        ['名单比对', '4 个目标均未命中白名单', '黑白名单库']
+      ])
+    },
+    {
       id: 'fuse-degraded',
       label: '观测源缺失 · 降级识别',
       inputSummary: '仅雷达 R-01 点迹，光电与无线侦测离线，缺失降级标记已置位',
@@ -117,6 +129,18 @@ export const AI_SCENARIO_PRESETS: Record<string, AiScenarioPreset[]> = {
       evidence: ev([
         ['名单类型', '黑名单目标命中', '黑白名单库'],
         ['区域类型', '外围监测区 → 识别处置区方向', '区域管理']
+      ])
+    },
+    {
+      id: 'risk-false-alarm',
+      label: '光电复核虚警 · 建议关闭告警',
+      inputSummary: '目标属性 + 外围监测区 + 光电复核为鸟类目标 + 单机',
+      conclusion: '智能研判结论：无危；光电复核判定为虚警，建议关闭该航迹告警、不触发处置',
+      confidence: 92.6,
+      evidence: ev([
+        ['复核结论', '光电复核为鸟类目标，排除多旋翼', '低空目标图像复核模型'],
+        ['虚警处置', '建议关闭该航迹告警并归档复核依据', '威胁等级评估模型'],
+        ['区域类型', '外围监测区，未进入识别处置区', '区域管理']
       ])
     },
     {

@@ -60,7 +60,7 @@ onMounted(async () => {
       type="info"
       :closable="false"
       title="典型场景测试数据集 · 一键串联能力闭环"
-      description="每条数据集 = 一组预设输入样本（态势 / 目标 ID / 事件 ID）+ 一条链路步骤清单（智能应用 × 研判场景）。一键试运行按发现 → 评估 → 处置 → 结束依次调用，上一环结论作为下一环的链路上下文写入证据链；每步产出结论、置信度并落到研判记录等待人工复核。本演示原型不实现调度器。"
+      description="每条数据集 = 一组预设输入样本（态势 / 目标 ID / 事件 ID）+ 一条链路步骤清单（智能应用 × 研判场景 × 预期输出）。一键试运行按数据集定义的环节（覆盖发现 / 评估 / 处置 / 结束）依次调用，上一环结论作为下一环的链路上下文写入证据链；每步产出结论、置信度并落到研判记录等待人工复核，是否符合预期由人工复核确认。本演示原型不实现调度器。"
       show-icon
     />
 
@@ -72,6 +72,7 @@ onMounted(async () => {
         </div>
         <div class="ai-play-card__situation">{{ pb.situation }}</div>
         <p class="ai-play-card__desc">{{ pb.description }}</p>
+        <p v-if="pb.expected" class="ai-play-card__expected">{{ pb.expected }}</p>
         <div class="ai-play-card__path">
           <template v-for="(stage, index) in stagePath(pb)" :key="stage">
             <span class="ai-play-card__stage">{{ stage }}</span>
@@ -107,6 +108,7 @@ onMounted(async () => {
           {{ result.totalLatencyMs }} ms</span
         >
       </div>
+      <div v-if="result.expected" class="ai-play-result__expected">{{ result.expected }}</div>
       <div class="ai-play-result__steps">
         <div v-for="(step, index) in result.steps" :key="step.inferenceId" class="ai-play-step">
           <span class="ai-play-step__dot">{{ index + 1 }}</span>
@@ -128,13 +130,26 @@ onMounted(async () => {
               <span class="ai-play-step__id">{{ step.inferenceId }}</span>
             </div>
             <div class="ai-play-step__input">输入摘要：{{ step.inputSummary }}</div>
+            <div v-if="step.expected" class="ai-play-step__expected">
+              预期输出：{{ step.expected }}
+            </div>
           </div>
         </div>
       </div>
+      <ElAlert
+        v-if="result.skippedSteps?.length"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="ai-play-skipped"
+        title="部分步骤未执行"
+        :description="result.skippedSteps.join('；')"
+      />
       <div class="ai-play-result__foot">
         <span
           >已写入
-          {{ result.steps.length }} 条研判记录，等待人工复核；链路上下文可在证据链中追溯。</span
+          {{ result.steps.length }}
+          条研判记录，等待人工复核；链路上下文可在证据链中追溯，是否符合预期由人工复核确认。</span
         >
         <ElButton size="small" @click="router.push('/lad/ai/inferences')">查看研判记录</ElButton>
       </div>
@@ -181,6 +196,13 @@ onMounted(async () => {
   &__desc {
     margin: 8px 0;
     color: var(--el-text-color-regular);
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  &__expected {
+    margin: 0 0 8px;
+    color: var(--el-text-color-secondary);
     font-size: 12px;
     line-height: 1.7;
   }
@@ -258,6 +280,13 @@ onMounted(async () => {
       color: var(--el-text-color-secondary);
       font-size: 12px;
     }
+  }
+
+  &__expected {
+    margin-top: 10px;
+    color: var(--el-color-primary);
+    font-size: 12px;
+    line-height: 1.7;
   }
 
   &__steps {
@@ -357,5 +386,16 @@ onMounted(async () => {
     font-size: 12px;
     line-height: 1.6;
   }
+
+  &__expected {
+    margin-top: 4px;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+}
+
+.ai-play-skipped {
+  margin-bottom: 12px;
 }
 </style>

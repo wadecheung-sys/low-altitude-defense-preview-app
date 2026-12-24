@@ -1,10 +1,12 @@
 <script setup lang="tsx">
-import { onMounted, reactive, ref, unref } from 'vue'
+import { computed, onMounted, reactive, ref, unref } from 'vue'
 import {
   ElDescriptions,
   ElDescriptionsItem,
   ElDialog,
   ElDrawer,
+  ElOption,
+  ElSelect,
   ElTag,
   ElProgress
 } from 'element-plus'
@@ -14,8 +16,8 @@ import { Table } from '@/components/Table'
 import { BaseButton } from '@/components/Button'
 import { useTable } from '@/hooks/web/useTable'
 import { CrudSchema, useCrudSchemas } from '@/hooks/web/useCrudSchemas'
-import { getAiModelListApi } from '@/api/lad/ai'
-import type { AiModelItem } from '@/api/lad/ai'
+import { getAiInferenceListApi, getAiModelListApi, getAiPlaybookListApi } from '@/api/lad/ai'
+import type { AiInferenceItem, AiModelItem, AiPlaybookItem } from '@/api/lad/ai'
 import { AI_SEARCH_COL, UI, aiStatusOptions } from './aiConstants'
 import { allOption } from '../shared/ladOptionConstants'
 
@@ -25,6 +27,10 @@ const searchParams = ref<Recordable>({})
 const drawerVisible = ref(false)
 const activeModel = ref<AiModelItem | null>(null)
 const checkVisible = ref(false)
+const allModels = ref<AiModelItem[]>([])
+const playbooks = ref<AiPlaybookItem[]>([])
+const inferences = ref<AiInferenceItem[]>([])
+const checkModelId = ref('')
 
 const setSearchParams = (params: Recordable) => {
   searchParams.value = {
@@ -35,10 +41,79 @@ const setSearchParams = (params: Recordable) => {
   getList()
 }
 
-const openDetail = (row: AiModelItem) => {
+const openDetail = async (row: AiModelItem) => {
   activeModel.value = row
   drawerVisible.value = true
+  await loadInferences()
 }
+
+async function loadMeta() {
+  const [modelRes, pbRes] = await Promise.all([
+    getAiModelListApi({ pageIndex: 1, pageSize: 100 }),
+    getAiPlaybookListApi()
+  ])
+  allModels.value = modelRes.data.list
+  playbooks.value = pbRes.data
+}
+
+async function loadInferences() {
+  const res = await getAiInferenceListApi({ pageIndex: 1, pageSize: 200 })
+  inferences.value = res.data.list
+}
+
+const openCheck = async () => {
+  checkModelId.value = activeModel.value?.id || allModels.value[0]?.id || ''
+  await loadInferences()
+  checkVisible.value = true
+}
+
+/** 当前校验对象命中的测试数据集与用例步骤，让「校验」与数据集口径一致 */
+const checkModel = computed(
+  () => allModels.value.find((item) => item.id === checkModelId.value) || null
+)
+const checkDatasetHits = computed(() => {
+  const model = checkModel.value
+  if (!model) return []
+  return playbooks.value
+    .map((pb) => ({
+      code: pb.code,
+      name: pb.name,
+      hitSteps: pb.steps.filter((step) => model.relatedAppIds.includes(step.appId))
+    }))
+    .filter((item) => item.hitSteps.length > 0)
+})
+const checkExpectedTotal = computed(() =>
+  checkDatasetHits.value.reduce((sum, item) => sum + item.hitSteps.length, 0)
+)
+const checkRegression = computed(() => {
+  const appIds = checkModel.value?.relatedAppIds ?? []
+  const rows = inferences.value.filter(
+    (item) => appIds.includes(item.appId) && item.triggerSource === '测试数据集'
+  )
+  return {
+    total: rows.length,
+    pending: rows.filter((item) => item.reviewStatus === '待复核').length
+  }
+})
+
+/** 模型维度的复核反馈分布：反馈标签不只进采纳率，也要能在模型资产上被看到 */
+const modelFeedback = computed(() => {
+  const rows = inferences.value.filter((item) => item.modelName === activeModel.value?.modelName)
+  const reviewed = rows.filter(
+    (item) => item.reviewStatus === '已确认' || item.reviewStatus === '已驳回'
+  )
+  const adopted = reviewed.filter((item) => item.reviewStatus === '已确认').length
+  const tags: Record<string, number> = {}
+  rows.forEach((item) => {
+    if (item.feedbackTag) tags[item.feedbackTag] = (tags[item.feedbackTag] || 0) + 1
+  })
+  return {
+    total: rows.length,
+    reviewed: reviewed.length,
+    adoptionRate: reviewed.length ? ((adopted / reviewed.length) * 100).toFixed(1) : '—',
+    tags
+  }
+})
 
 const { tableRegister, tableState, tableMethods } = useTable({
   fetchDataApi: async () => {
@@ -178,14 +253,18 @@ const crudSchemas = reactive<CrudSchema[]>([
 
 const { allSchemas } = useCrudSchemas(crudSchemas)
 
-onMounted(getList)
+onMounted(() => {
+  getList()
+  loadMeta()
+  loadInferences()
+})
 </script>
 
 <template>
   <ContentWrap>
     <Search :schema="allSchemas.searchSchema" @search="setSearchParams" @reset="setSearchParams" />
     <div class="mb-10px">
-      <BaseButton type="primary" @click="checkVisible = true">{{ UI.modelCheck }}</BaseButton>
+      <BaseButton type="primary" @click="openCheck">{{ UI.modelCheck }}</BaseButton>
       <BaseButton class="ml-8px" @click="getList">{{ UI.refresh }}</BaseButton>
     </div>
     <Table
@@ -224,11 +303,37 @@ onMounted(getList)
           <ElDescriptionsItem label="输入契约">{{ activeModel.inputContract }}</ElDescriptionsItem>
           <ElDescriptionsItem label="输出契约">{{ activeModel.outputContract }}</ElDescriptionsItem>
           <ElDescriptionsItem label="模型说明">{{ activeModel.description }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="复核反馈">
+            共 {{ modelFeedback.total }} 条研判 · 已复核 {{ modelFeedback.reviewed }} 条 · 采纳率
+            {{ modelFeedback.adoptionRate }}%
+          </ElDescriptionsItem>
+          <ElDescriptionsItem v-if="Object.keys(modelFeedback.tags).length" label="反馈标签">
+            <ElTag
+              v-for="(count, tag) in modelFeedback.tags"
+              :key="tag"
+              size="small"
+              effect="light"
+              class="mr-6px"
+            >
+              {{ tag }} {{ count }}
+            </ElTag>
+          </ElDescriptionsItem>
         </ElDescriptions>
       </template>
     </ElDrawer>
 
-    <ElDialog v-model="checkVisible" title="模型校验" width="520px">
+    <ElDialog v-model="checkVisible" title="模型校验" width="620px">
+      <div class="ai-check-model">
+        <span class="ai-check-list__label">校验对象</span>
+        <ElSelect v-model="checkModelId" style="width: 100%">
+          <ElOption
+            v-for="model in allModels"
+            :key="model.id"
+            :label="`${model.modelName} ${model.version}`"
+            :value="model.id"
+          />
+        </ElSelect>
+      </div>
       <div class="ai-check-list">
         <div
           v-for="item in [
@@ -245,6 +350,25 @@ onMounted(getList)
           <span class="ai-check-list__value">{{ item.value }}</span>
         </div>
       </div>
+
+      <div class="ai-check-dataset">
+        <div class="ai-check-dataset__title">
+          测试数据集回归 · 命中 {{ checkDatasetHits.length }} 条数据集 / {{ checkExpectedTotal }}
+          步用例
+        </div>
+        <div v-for="item in checkDatasetHits" :key="item.code" class="ai-check-list__row">
+          <span class="ai-check-list__label">{{ item.code }}</span>
+          <ElTag size="small" effect="light" type="primary">{{ item.hitSteps.length }} 步</ElTag>
+          <span class="ai-check-list__value">{{ item.name }}</span>
+        </div>
+        <p v-if="!checkDatasetHits.length" class="ai-check-list__hint">
+          当前模型未被任何测试数据集引用，可先在测试数据集页补充对应用例。
+        </p>
+        <p class="ai-check-list__hint">
+          已回归 {{ checkRegression.total }} 步，其中 {{ checkRegression.pending }}
+          步待人工复核；是否符合预期以人工复核结论为准，未执行回归时可到「测试数据集」页一键试运行。
+        </p>
+      </div>
       <p class="ai-check-list__hint">校验基于演示态样本，用于内部演示，不代表现场效能。</p>
     </ElDialog>
   </ContentWrap>
@@ -255,6 +379,26 @@ onMounted(getList)
   display: flex;
   gap: 8px;
   margin-bottom: 16px;
+}
+
+.ai-check-model {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ai-check-dataset {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--el-border-color-lighter);
+
+  &__title {
+    margin-bottom: 8px;
+    color: var(--el-text-color-primary);
+    font-size: 13px;
+    font-weight: 500;
+  }
 }
 
 .ai-check-list {

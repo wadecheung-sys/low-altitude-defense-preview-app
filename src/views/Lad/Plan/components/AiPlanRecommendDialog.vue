@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ElAlert, ElButton, ElDialog, ElMessage, ElProgress, ElTag } from 'element-plus'
 import { getPlanListApi } from '@/api/lad/plan'
 import type { PlanStrategy } from '@/api/lad/plan/types'
+import { runAiInferenceApi, reviewAiInferenceApi } from '@/api/lad/ai'
 import { countermeasureActionLabel } from '../planDeviceConstants'
 
 interface RecommendItem {
@@ -15,7 +16,14 @@ interface RecommendItem {
   device: string
 }
 
-const props = defineProps<{ modelValue: boolean }>()
+const props = defineProps<{
+  modelValue: boolean
+  targetId?: string
+  eventId?: string
+  threatLevel?: string
+  areaType?: string
+  weather?: string
+}>()
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
 }>()
@@ -27,6 +35,21 @@ const visible = computed({
 
 const recommends = ref<RecommendItem[]>([])
 const selectedId = ref('')
+const inferenceId = ref('')
+const confirming = ref(false)
+
+/** 研判上下文：可由入口传入；未关联具体事件时使用默认演示上下文并在界面注明 */
+const context = computed(() => ({
+  threatLevel: props.threatLevel || '高危',
+  areaType: props.areaType || '识别处置区',
+  weather: props.weather || '晴'
+}))
+const isDefaultContext = computed(() => !props.targetId && !props.eventId)
+const scenarioId = computed(() =>
+  context.value.threatLevel === '高危' && context.value.weather === '晴'
+    ? 'plan-drive'
+    : 'plan-rain'
+)
 
 const REASONS = [
   '当前威胁等级与区域类型匹配度最高，设备组在线且历史处置成功率 0.91',
@@ -48,31 +71,66 @@ async function loadRecommends() {
     device: countermeasureActionLabel(plan.deviceFunction || plan.deviceGroupName || '联动设备组')
   }))
   selectedId.value = recommends.value[0]?.id || ''
+  await createInference()
 }
 
-function confirm() {
+/** 推荐本身就是一次智能推理：落一条待复核研判记录，供人工确认或驳回后回流 */
+async function createInference() {
+  const res = await runAiInferenceApi({
+    appId: 'ai-app-06',
+    scenarioId: scenarioId.value,
+    targetId: props.targetId,
+    eventId: props.eventId
+  })
+  inferenceId.value = res.data?.inferenceId || ''
+}
+
+async function confirm() {
   const item = recommends.value.find((row) => row.id === selectedId.value)
-  if (!item) return
-  ElMessage.success(`已提交人工确认：${item.planName}，按既有预案流程执行`)
-  visible.value = false
+  if (!item || confirming.value) return
+  confirming.value = true
+  try {
+    if (inferenceId.value) {
+      await reviewAiInferenceApi({
+        id: inferenceId.value,
+        action: '已确认',
+        reviewer: '值班指挥员',
+        feedbackTag: '结论正确',
+        reviewOpinion: `人工确认采用预案：${item.planName}`
+      })
+    }
+    ElMessage.success(`已确认采用「${item.planName}」，复核结果已回流研判记录`)
+    visible.value = false
+  } finally {
+    confirming.value = false
+  }
 }
 
-onMounted(loadRecommends)
+watch(visible, (value) => {
+  if (value) loadRecommends()
+})
+onMounted(() => {
+  if (visible.value) loadRecommends()
+})
 </script>
 
 <template>
   <ElDialog v-model="visible" title="AI 推荐预案" width="760px">
     <ElAlert type="success" :closable="false" show-icon title="智能推荐完成" class="ai-rec-alert">
       已结合态势、区域、设备可用性与历史处置效果完成匹配，推荐结果需人工确认后生效。
+      <span v-if="inferenceId">已写入研判记录 {{ inferenceId }}，当前待人工复核。</span>
     </ElAlert>
 
     <div class="ai-rec-basis">
       <span class="ai-rec-basis__title">研判依据</span>
-      <ElTag size="small" effect="light">威胁等级：高危</ElTag>
-      <ElTag size="small" effect="light">区域类型：识别处置区</ElTag>
+      <ElTag size="small" effect="light">威胁等级：{{ context.threatLevel }}</ElTag>
+      <ElTag size="small" effect="light">区域类型：{{ context.areaType }}</ElTag>
       <ElTag size="small" effect="light">设备可用性：在线</ElTag>
-      <ElTag size="small" effect="light">气象：晴</ElTag>
+      <ElTag size="small" effect="light">气象：{{ context.weather }}</ElTag>
       <ElTag size="small" effect="light">历史效果：0.87</ElTag>
+      <span v-if="isDefaultContext" class="ai-rec-basis__note"
+        >未关联具体事件，使用默认演示上下文</span
+      >
     </div>
 
     <div class="ai-rec-list">
@@ -93,7 +151,7 @@ onMounted(loadRecommends)
         </div>
         <div class="ai-rec-item__match">
           <span>匹配度</span>
-          <ElProgress :percentage="item.match" :stroke-width="8" />
+          <ElProgress :percentage="item.match" :stroke-width="8" :show-text="false" />
           <strong>{{ item.match }}%</strong>
           <span class="ai-rec-item__conf">置信度 {{ item.confidence }}%</span>
         </div>
@@ -104,7 +162,9 @@ onMounted(loadRecommends)
 
     <template #footer>
       <ElButton @click="visible = false">取消</ElButton>
-      <ElButton type="primary" :disabled="!selectedId" @click="confirm">人工确认并采用</ElButton>
+      <ElButton type="primary" :disabled="!selectedId" :loading="confirming" @click="confirm">
+        人工确认并采用
+      </ElButton>
     </template>
   </ElDialog>
 </template>
@@ -125,6 +185,11 @@ onMounted(loadRecommends)
     margin-right: 4px;
     font-size: 13px;
     font-weight: 500;
+  }
+
+  &__note {
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
   }
 }
 
