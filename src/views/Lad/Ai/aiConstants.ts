@@ -1,10 +1,12 @@
 import {
   AI_CAPABILITY_CATEGORIES,
+  AI_MODEL_STAGES,
   AI_REVIEW_STATUSES,
   AI_RUN_STATUSES,
   AI_STAGES,
   AI_TRIGGER_SOURCES
 } from '@/api/lad/ai/types'
+import type { AiModelStage } from '@/api/lad/ai/types'
 import { allOption } from '../shared/ladOptionConstants'
 
 /** 查询栅格布局（与既有 LAD 列表页一致） */
@@ -18,10 +20,22 @@ export const aiStageOptions = [
   allOption,
   ...AI_STAGES.map((item) => ({ label: item, value: item }))
 ]
+/** 智能应用：运行状态（是否可被调用） */
 export const aiStatusOptions = [
   allOption,
   ...AI_RUN_STATUSES.map((item) => ({ label: item, value: item }))
 ]
+/** 算法模型：版本生命周期阶段，与上面的应用运行状态是不同语义 */
+export const aiModelStageOptions = [
+  allOption,
+  ...AI_MODEL_STAGES.map((item) => ({ label: item, value: item }))
+]
+
+export function modelStageTagType(stage: AiModelStage): 'success' | 'warning' | 'info' {
+  if (stage === '已发布') return 'success'
+  if (stage === '待验证') return 'warning'
+  return 'info'
+}
 export const aiReviewOptions = [
   allOption,
   ...AI_REVIEW_STATUSES.map((item) => ({ label: item, value: item }))
@@ -61,8 +75,12 @@ export const UI = {
   invokeCount: '调用次数',
   lastInvokedAt: '最近调用',
   status: '运行状态',
+  modelStage: '生命周期',
   version: '版本',
   detail: '详情',
+  modelPublish: '版本与状态维护',
+  modelValidate: '校验',
+  modelChange: '变更记录',
   run: '试运行',
   runInference: '新建试运行',
   refresh: '刷新',

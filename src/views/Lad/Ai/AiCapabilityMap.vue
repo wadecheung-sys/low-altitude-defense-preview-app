@@ -64,7 +64,7 @@ const STAGE_GUIDES: StageGuide[] = [
     objective: '汇总事件过程、证据、处置回执和复核意见，生成可修订的复盘摘要。',
     trigger: '事件完成处置并进入归档阶段后，整理本次事件的过程记录。',
     human: '复盘人员修订摘要、确认处置成效和改进项，再将结论用于后续样本与预案优化。',
-    handoff: '复盘结论回流测试数据集、模型校验和预案推荐依据，形成改进闭环。',
+    handoff: '复盘结论与人工反馈回流测试数据集、模型版本迭代和预案推荐依据，形成改进闭环。',
     entryLabel: '打开历史事件',
     entryPath: '/lad/incident/history'
   }
@@ -330,7 +330,7 @@ onMounted(loadData)
     <footer class="ai-cap-footer">
       <span>需要维护能力与版本，请进入</span>
       <ElButton text type="primary" @click="router.push('/lad/ai/apps')">智能应用目录</ElButton>
-      <span>；需要查看模型指标，请进入</span>
+      <span>；需要维护模型版本、评测基准与生命周期，请进入</span>
       <ElButton text type="primary" @click="router.push('/lad/ai/models')">算法模型资产</ElButton>
       <span>；当前待复核总量 {{ totalPending }} 条。</span>
     </footer>

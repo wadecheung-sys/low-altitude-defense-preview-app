@@ -9,6 +9,8 @@ import type {
   AiEvidenceItem,
   AiInferenceItem,
   AiListResult,
+  AiModelChangeInput,
+  AiModelChangeItem,
   AiModelItem,
   AiOverview,
   AiPlaybookItem,
@@ -68,6 +70,9 @@ const inferences: AiInferenceItem[] = AI_INFERENCE_SEED.map((item) => ({
 
 let inferenceSeq = inferences.length
 let sessionInferenceCount = 0
+let modelChangeSeq = 0
+/** 模型资产变更台账：版本发布与阶段流转都要留痕，状态不能只是颜色不同的标签 */
+const modelChanges: AiModelChangeItem[] = []
 const SEED_DAY_COUNT = inferences.filter((item) =>
   item.inferredAt.startsWith(dayText(new Date()))
 ).length
@@ -76,8 +81,11 @@ interface AiSessionSnapshot {
   day: string
   inferenceSeq: number
   sessionInferenceCount: number
+  modelChangeSeq: number
   apps: AiAppItem[]
   inferences: AiInferenceItem[]
+  models: AiModelItem[]
+  modelChanges: AiModelChangeItem[]
 }
 
 /**
@@ -93,8 +101,11 @@ function restoreSession() {
     if (snapshot.day !== dayText(new Date())) return
     apps.splice(0, apps.length, ...snapshot.apps)
     inferences.splice(0, inferences.length, ...snapshot.inferences)
+    if (snapshot.models) models.splice(0, models.length, ...snapshot.models)
+    if (snapshot.modelChanges) modelChanges.splice(0, modelChanges.length, ...snapshot.modelChanges)
     inferenceSeq = snapshot.inferenceSeq
     sessionInferenceCount = snapshot.sessionInferenceCount
+    modelChangeSeq = snapshot.modelChangeSeq ?? 0
   } catch {
     /* 快照损坏时忽略，回退到种子数据 */
   }
@@ -107,8 +118,11 @@ function persistSession() {
       day: dayText(new Date()),
       inferenceSeq,
       sessionInferenceCount,
+      modelChangeSeq,
       apps,
-      inferences
+      inferences,
+      models,
+      modelChanges
     }
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot))
   } catch {
@@ -199,6 +213,73 @@ export function toggleAiApp(id: string, enabled: boolean): boolean {
   return true
 }
 
+/** 演示态版本号递增：主版本不变、次版本 +1，用于表达一次模型迭代 */
+function nextVersion(version: string): string {
+  const match = version.match(/^V(\d+)\.(\d+)\.(\d+)$/)
+  if (!match) return `${version}.1`
+  return `V${match[1]}.${Number(match[2]) + 1}.0`
+}
+
+/**
+ * 模型资产变更：版本发布与生命周期阶段流转都留痕，并让状态变化触发后续动作。
+ * 发布新版本时同步绑定该模型的智能应用版本快照，避免「应用展示版本」与「资产当前版本」漂移。
+ */
+export function changeAiModel(input: AiModelChangeInput): AiModelChangeItem | undefined {
+  const model = models.find((item) => item.id === input.id)
+  if (!model) return undefined
+  const fromVersion = model.version
+  const fromStage = model.status
+  const isRelease =
+    input.action === '发布新版本' || input.action === '发布候选版本' || input.action === '回退版本'
+  const toStage = isRelease ? '已发布' : input.action === '下线模型' ? '已下线' : '待验证'
+  const toVersion = isRelease
+    ? input.version?.trim() ||
+      (input.action === '发布新版本' ? nextVersion(fromVersion) : fromVersion)
+    : fromVersion
+
+  let affectedAppCount = 0
+  if (isRelease && toVersion !== fromVersion) {
+    apps.forEach((app) => {
+      if (app.modelId !== model.id) return
+      app.version = toVersion
+      app.modelName = model.modelName
+      affectedAppCount += 1
+    })
+  } else if (toStage === '已下线' || toStage === '待验证') {
+    affectedAppCount = model.relatedAppIds.length
+  }
+
+  model.status = toStage
+  model.version = toVersion
+  model.updatedAt = nowText()
+  if (input.datasetRef && isRelease) model.evalDatasetRef = input.datasetRef
+  modelChangeSeq += 1
+  const record: AiModelChangeItem = {
+    id: `ai-mc-${String(modelChangeSeq).padStart(4, '0')}`,
+    modelId: model.id,
+    modelName: model.modelName,
+    action: isRelease ? '版本发布' : input.action === '下线模型' ? '阶段变更' : '待验证登记',
+    fromVersion,
+    toVersion,
+    fromStage,
+    toStage,
+    operator: input.operator.trim() || '算法管理员',
+    changedAt: nowText(),
+    reason: input.reason.trim() || '按评测基准完成版本维护',
+    datasetRef: input.datasetRef,
+    affectedAppCount
+  }
+  modelChanges.unshift(record)
+  persistSession()
+  return record
+}
+
+export function queryAiModelChanges(modelId?: string): AiModelChangeItem[] {
+  return modelChanges
+    .filter((item) => !modelId || item.modelId === modelId)
+    .map((item) => ({ ...item }))
+}
+
 export function getAiOverview(): AiOverview {
   // 已驳回的结论不再计入平均置信度，避免被人工否定的样本抬高/拉低指标
   const confidences = inferences
@@ -212,6 +293,7 @@ export function getAiOverview(): AiOverview {
     appCount: apps.length,
     runningAppCount: apps.filter((item) => item.status === '运行中').length,
     modelCount: models.length,
+    publishedModelCount: models.filter((item) => item.status === '已发布').length,
     todayInferenceCount: SEED_DAY_COUNT + sessionInferenceCount,
     avgConfidence: confidences.length
       ? Number((confidences.reduce((sum, item) => sum + item, 0) / confidences.length).toFixed(1))
@@ -277,7 +359,8 @@ export function runAiInference(input: AiRunInput): AiRunResult | undefined {
   // 已停用的应用 / 模型不参与推理，「停用」必须在业务上真正生效
   if (!app || app.status !== '运行中') return undefined
   const model = models.find((item) => item.id === app.modelId)
-  if (model && model.status !== '运行中') return undefined
+  // 模型资产只提供「已发布」版本供调用；应用停用与模型生命周期是两条独立约束
+  if (!model || model.status !== '已发布') return undefined
   const targetId = input.targetId?.trim() || `UAV-${Date.now().toString().slice(-8)}`
   const duplicated = inferences.some(
     (item) => item.appId === app.id && item.targetId === targetId && item.reviewStatus === '待复核'
@@ -402,7 +485,7 @@ export function runAiPlaybook(playbookId: string): AiPlaybookResult | undefined 
     if (!result) {
       // 应用已停用等原因导致未执行时显式记录，避免链路「少了一步」却无人察觉
       skippedSteps.push(
-        `${step.stage} · ${getAiAppById(step.appId)?.appName ?? step.appId}（未执行：应用或模型已停用）`
+        `${step.stage} · ${getAiAppById(step.appId)?.appName ?? step.appId}（未执行：应用已停用或模型未发布）`
       )
       continue
     }

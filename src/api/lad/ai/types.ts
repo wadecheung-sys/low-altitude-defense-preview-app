@@ -15,8 +15,45 @@ export type AiCapabilityCategory = (typeof AI_CAPABILITY_CATEGORIES)[number]
 export const AI_STAGES = ['发现', '评估', '处置', '结束'] as const
 export type AiStage = (typeof AI_STAGES)[number]
 
+/** 智能应用的运行状态：决定某项业务能力当前是否可被调用 */
 export const AI_RUN_STATUSES = ['运行中', '已停用'] as const
 export type AiRunStatus = (typeof AI_RUN_STATUSES)[number]
+
+/**
+ * 算法模型的版本生命周期阶段：模型资产是被版本化管理的注册条目，不随应用启停而改变。
+ * 行业口径中模型注册表负责版本、评测基准与阶段流转，不负责推理执行。
+ */
+export const AI_MODEL_STAGES = ['待验证', '已发布', '已下线'] as const
+export type AiModelStage = (typeof AI_MODEL_STAGES)[number]
+
+/** 模型资产变更记录：版本发布与阶段流转都需留下操作者、时间与原因 */
+export interface AiModelChangeItem {
+  id: string
+  modelId: string
+  modelName: string
+  action: '版本发布' | '阶段变更' | '待验证登记'
+  fromVersion?: string
+  toVersion: string
+  fromStage?: AiModelStage
+  toStage: AiModelStage
+  operator: string
+  changedAt: string
+  reason: string
+  /** 评测依据：关联的测试数据集编码 */
+  datasetRef?: string
+  /** 本次变更同步了绑定版本的应用数 */
+  affectedAppCount: number
+}
+
+export interface AiModelChangeInput {
+  id: string
+  action: '发布新版本' | '设为待验证' | '发布候选版本' | '下线模型' | '回退版本'
+  /** 发布新版本 / 回退版本时指定目标版本号 */
+  version?: string
+  operator: string
+  reason: string
+  datasetRef?: string
+}
 
 export const AI_REVIEW_STATUSES = ['待复核', '已确认', '已驳回'] as const
 export type AiReviewStatus = (typeof AI_REVIEW_STATUSES)[number]
@@ -68,7 +105,11 @@ export interface AiModelItem {
   recall: number
   latencyMs: number
   relatedAppIds: string[]
-  status: AiRunStatus
+  /** 版本生命周期阶段，与智能应用的「运行中/已停用」是不同语义 */
+  status: AiModelStage
+  /** 评测基准：指标来自哪条测试数据集，避免准确率/召回率成为无出处的数字 */
+  evalDatasetRef?: string
+  owner?: string
   updatedAt: string
   description: string
 }
@@ -149,6 +190,7 @@ export interface AiOverview {
   appCount: number
   runningAppCount: number
   modelCount: number
+  publishedModelCount: number
   todayInferenceCount: number
   avgConfidence: number
   pendingReviewCount: number

@@ -269,7 +269,7 @@ onMounted(loadOverview)
       <div class="ai-overview__item">
         <span class="ai-overview__label">算法模型</span>
         <strong>{{ overview?.modelCount ?? '—' }}</strong>
-        <span class="ai-overview__sub">已加载 {{ overview?.modelCount ?? '—' }}</span>
+        <span class="ai-overview__sub">已发布 {{ overview?.publishedModelCount ?? '—' }}</span>
       </div>
       <div class="ai-overview__item">
         <span class="ai-overview__label">今日研判</span>

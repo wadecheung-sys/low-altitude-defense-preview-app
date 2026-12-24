@@ -1,14 +1,15 @@
 <script setup lang="tsx">
 import { computed, onMounted, reactive, ref, unref } from 'vue'
 import {
+  ElButton,
   ElDescriptions,
   ElDescriptionsItem,
   ElDialog,
   ElDrawer,
   ElOption,
+  ElProgress,
   ElSelect,
-  ElTag,
-  ElProgress
+  ElTag
 } from 'element-plus'
 import { ContentWrap } from '@/components/ContentWrap'
 import { Search } from '@/components/Search'
@@ -16,21 +17,51 @@ import { Table } from '@/components/Table'
 import { BaseButton } from '@/components/Button'
 import { useTable } from '@/hooks/web/useTable'
 import { CrudSchema, useCrudSchemas } from '@/hooks/web/useCrudSchemas'
-import { getAiInferenceListApi, getAiModelListApi, getAiPlaybookListApi } from '@/api/lad/ai'
-import type { AiInferenceItem, AiModelItem, AiPlaybookItem } from '@/api/lad/ai'
-import { AI_SEARCH_COL, UI, aiStatusOptions } from './aiConstants'
+import {
+  getAiAppListApi,
+  getAiInferenceListApi,
+  getAiModelChangeListApi,
+  getAiModelListApi,
+  getAiPlaybookListApi
+} from '@/api/lad/ai'
+import type {
+  AiAppItem,
+  AiInferenceItem,
+  AiModelChangeItem,
+  AiModelItem,
+  AiPlaybookItem
+} from '@/api/lad/ai'
+import type { AiModelChangeInput } from '@/api/lad/ai/types'
+import { AI_SEARCH_COL, UI, aiModelStageOptions, modelStageTagType } from './aiConstants'
 import { allOption } from '../shared/ladOptionConstants'
+import AiModelChangeDialog from './components/AiModelChangeDialog.vue'
 
 defineOptions({ name: 'LadAiModelList' })
+
+type CheckState = '通过' | '关注' | '待补充'
+interface CheckItem {
+  label: string
+  basis: string
+  state: CheckState
+  detail: string
+}
+
+const NEGATIVE_TAGS = ['误报', '来源缺失', '处置建议偏差']
 
 const searchParams = ref<Recordable>({})
 const drawerVisible = ref(false)
 const activeModel = ref<AiModelItem | null>(null)
 const checkVisible = ref(false)
+const changeVisible = ref(false)
 const allModels = ref<AiModelItem[]>([])
+const apps = ref<AiAppItem[]>([])
 const playbooks = ref<AiPlaybookItem[]>([])
 const inferences = ref<AiInferenceItem[]>([])
+const modelChanges = ref<AiModelChangeItem[]>([])
 const checkModelId = ref('')
+const changeModel = ref<AiModelItem | null>(null)
+const changeInitialAction = ref<AiModelChangeInput['action']>()
+const changePresetReason = ref('')
 
 const setSearchParams = (params: Recordable) => {
   searchParams.value = {
@@ -41,38 +72,60 @@ const setSearchParams = (params: Recordable) => {
   getList()
 }
 
-const openDetail = async (row: AiModelItem) => {
+const openDetail = (row: AiModelItem) => {
   activeModel.value = row
   drawerVisible.value = true
-  await loadInferences()
 }
 
 async function loadMeta() {
-  const [modelRes, pbRes] = await Promise.all([
+  const [modelRes, appRes, pbRes, infRes, changeRes] = await Promise.all([
     getAiModelListApi({ pageIndex: 1, pageSize: 100 }),
-    getAiPlaybookListApi()
+    getAiAppListApi({ pageIndex: 1, pageSize: 100 }),
+    getAiPlaybookListApi(),
+    getAiInferenceListApi({ pageIndex: 1, pageSize: 200 }),
+    getAiModelChangeListApi({})
   ])
   allModels.value = modelRes.data.list
+  apps.value = appRes.data.list
   playbooks.value = pbRes.data
+  inferences.value = infRes.data.list
+  modelChanges.value = changeRes.data
 }
 
-async function loadInferences() {
-  const res = await getAiInferenceListApi({ pageIndex: 1, pageSize: 200 })
-  inferences.value = res.data.list
+function loadAll() {
+  getList()
+  loadMeta().then(() => {
+    if (activeModel.value) {
+      activeModel.value =
+        allModels.value.find((item) => item.id === activeModel.value?.id) ?? activeModel.value
+    }
+    if (changeModel.value) {
+      changeModel.value =
+        allModels.value.find((item) => item.id === changeModel.value?.id) ?? changeModel.value
+    }
+  })
 }
 
-const openCheck = async () => {
-  checkModelId.value = activeModel.value?.id || allModels.value[0]?.id || ''
-  await loadInferences()
+/** 校验对象由行内入口确定，弹窗标题与内容都围绕这一条模型资产展开 */
+const openCheck = (row: AiModelItem) => {
+  checkModelId.value = row.id
   checkVisible.value = true
 }
 
-/** 当前校验对象命中的测试数据集与用例步骤，让「校验」与数据集口径一致 */
-const checkModel = computed(
+const openChange = (row: AiModelItem, action?: AiModelChangeInput['action'], reason?: string) => {
+  changeModel.value = row
+  changeInitialAction.value = action
+  changePresetReason.value = reason || ''
+  changeVisible.value = true
+}
+
+const checkTarget = computed(
   () => allModels.value.find((item) => item.id === checkModelId.value) || null
 )
+
+/** 当前校验对象命中的测试数据集与用例步骤，作为「怎么校验」的评测依据 */
 const checkDatasetHits = computed(() => {
-  const model = checkModel.value
+  const model = checkTarget.value
   if (!model) return []
   return playbooks.value
     .map((pb) => ({
@@ -85,8 +138,11 @@ const checkDatasetHits = computed(() => {
 const checkExpectedTotal = computed(() =>
   checkDatasetHits.value.reduce((sum, item) => sum + item.hitSteps.length, 0)
 )
+const checkRows = computed(() =>
+  inferences.value.filter((item) => item.modelName === checkTarget.value?.modelName)
+)
 const checkRegression = computed(() => {
-  const appIds = checkModel.value?.relatedAppIds ?? []
+  const appIds = checkTarget.value?.relatedAppIds ?? []
   const rows = inferences.value.filter(
     (item) => appIds.includes(item.appId) && item.triggerSource === '测试数据集'
   )
@@ -96,7 +152,90 @@ const checkRegression = computed(() => {
   }
 })
 
-/** 模型维度的复核反馈分布：反馈标签不只进采纳率，也要能在模型资产上被看到 */
+const checkItems = computed<CheckItem[]>(() => {
+  const model = checkTarget.value
+  if (!model) return []
+  const boundApps = apps.value.filter((item) => item.modelId === model.id)
+  const lagged = boundApps.filter((item) => item.version !== model.version)
+  const latencyRows = checkRows.value.filter((item) => item.latencyMs > 0)
+  const avgLatency = latencyRows.length
+    ? Math.round(latencyRows.reduce((sum, item) => sum + item.latencyMs, 0) / latencyRows.length)
+    : 0
+  const reviewed = checkRows.value.filter(
+    (item) => item.reviewStatus === '已确认' || item.reviewStatus === '已驳回'
+  )
+  const adopted = reviewed.filter((item) => item.reviewStatus === '已确认').length
+  const adoptionRate = reviewed.length ? (adopted / reviewed.length) * 100 : 0
+  const negatives = checkRows.value.filter(
+    (item) => item.feedbackTag && NEGATIVE_TAGS.includes(item.feedbackTag)
+  ).length
+  return [
+    {
+      label: '输入 / 输出契约完整性',
+      basis: '依据模型登记的输入契约与输出契约字段',
+      state: model.inputContract && model.outputContract ? '通过' : '待补充',
+      detail:
+        model.inputContract && model.outputContract
+          ? '量纲、来源标识、时间语义与结论字段齐备'
+          : '契约字段缺失，需补齐后评测'
+    },
+    {
+      label: '绑定版本一致性',
+      basis: '依据关联应用的版本快照与模型当前版本比对',
+      state: !boundApps.length ? '待补充' : lagged.length ? '关注' : '通过',
+      detail: !boundApps.length
+        ? '尚未绑定智能应用，无版本快照可比'
+        : lagged.length
+          ? `${lagged.length} 个应用版本滞后于 ${model.version}`
+          : `${boundApps.length} 个应用均绑定 ${model.version}`
+    },
+    {
+      label: '测试数据集覆盖',
+      basis: '依据测试数据集用例步骤中引用该模型关联应用的步数',
+      state: checkExpectedTotal.value ? '通过' : '待补充',
+      detail: checkExpectedTotal.value
+        ? `命中 ${checkDatasetHits.value.length} 条数据集 / ${checkExpectedTotal.value} 步用例`
+        : '未被任何测试数据集引用，评测无基准'
+    },
+    {
+      label: '推理耗时基线',
+      basis: '依据近期研判记录实测均值与登记基线的 ±20% 偏差',
+      state: !avgLatency
+        ? '待补充'
+        : Math.abs(avgLatency - model.latencyMs) > model.latencyMs * 0.2
+          ? '关注'
+          : '通过',
+      detail: avgLatency
+        ? `实测均值 ${avgLatency} ms / 登记基线 ${model.latencyMs} ms`
+        : '暂无运行样本，需在测试数据集页执行回归'
+    },
+    {
+      label: '人工复核反馈',
+      basis: '依据研判记录的人工复核结论与反馈标签分布',
+      state: !reviewed.length ? '待补充' : negatives || adoptionRate < 80 ? '关注' : '通过',
+      detail: reviewed.length
+        ? `已复核 ${reviewed.length} 条，采纳率 ${adoptionRate.toFixed(1)}%，负面反馈 ${negatives} 条`
+        : '暂无已复核样本，无法评估结论是否被业务采信'
+    },
+    {
+      label: '生命周期阶段',
+      basis: '依据模型资产当前阶段是否允许被智能应用调用',
+      state: model.status === '已发布' ? '通过' : '关注',
+      detail: model.status === '已发布' ? '已发布，可供智能应用调用' : `${model.status}，暂不可调用`
+    }
+  ]
+})
+
+const checkConcernCount = computed(
+  () => checkItems.value.filter((item) => item.state !== '通过').length
+)
+const checkConclusion = computed(() =>
+  checkConcernCount.value
+    ? `存在 ${checkConcernCount.value} 项需关注 / 待补充，建议先补齐评测依据或登记新版本后再发布`
+    : '校验通过，可作为已发布版本供智能应用调用'
+)
+
+/** 模型维度的复核反馈分布：反馈标签不只进采纳率，也要能驱动模型迭代 */
 const modelFeedback = computed(() => {
   const rows = inferences.value.filter((item) => item.modelName === activeModel.value?.modelName)
   const reviewed = rows.filter(
@@ -110,10 +249,30 @@ const modelFeedback = computed(() => {
   return {
     total: rows.length,
     reviewed: reviewed.length,
-    adoptionRate: reviewed.length ? ((adopted / reviewed.length) * 100).toFixed(1) : '—',
-    tags
+    adoptionRate: reviewed.length ? Number(((adopted / reviewed.length) * 100).toFixed(1)) : 0,
+    tags,
+    negatives: rows.filter((item) => item.feedbackTag && NEGATIVE_TAGS.includes(item.feedbackTag))
+      .length
   }
 })
+
+const iterationHint = computed(() => {
+  const fb = modelFeedback.value
+  if (!fb.total) return '暂无运行样本，建议先在测试数据集页执行回归，产生评测与复核依据。'
+  if (fb.negatives || (fb.reviewed && fb.adoptionRate < 80)) {
+    return `存在 ${fb.negatives} 条负面反馈、采纳率 ${fb.adoptionRate}%，建议据此登记新版本并重新评测。`
+  }
+  return '近期反馈平稳，可维持当前已发布版本；如需迭代仍可登记新版本。'
+})
+
+const iterationReason = computed(() => {
+  const fb = modelFeedback.value
+  return `依据人工复核反馈迭代：负面反馈 ${fb.negatives} 条，采纳率 ${fb.adoptionRate}%，补充样本后重新评测发布`
+})
+
+const activeChanges = computed(() =>
+  modelChanges.value.filter((item) => item.modelId === activeModel.value?.id)
+)
 
 const { tableRegister, tableState, tableMethods } = useTable({
   fetchDataApi: async () => {
@@ -148,27 +307,22 @@ const crudSchemas = reactive<CrudSchema[]>([
   },
   {
     field: 'status',
-    label: '状态',
+    label: UI.modelStage,
     search: {
       component: 'Select',
       colProps: AI_SEARCH_COL,
       componentProps: {
-        options: aiStatusOptions,
+        options: aiModelStageOptions,
         clearable: true,
         placeholder: '全部',
         style: { width: '100%' }
       }
     },
     table: {
-      minWidth: 84,
+      minWidth: 90,
       slots: {
         default: ({ row }: { row: AiModelItem }) => (
-          <ElTag
-            size="small"
-            effect="dark"
-            round
-            type={row.status === '运行中' ? 'success' : 'info'}
-          >
+          <ElTag size="small" effect="dark" round type={modelStageTagType(row.status)}>
             {row.status}
           </ElTag>
         )
@@ -186,6 +340,12 @@ const crudSchemas = reactive<CrudSchema[]>([
     label: '模型类型',
     search: { hidden: true },
     table: { minWidth: 100 }
+  },
+  {
+    field: 'version',
+    label: UI.version,
+    search: { hidden: true },
+    table: { minWidth: 84 }
   },
   {
     field: 'accuracy',
@@ -209,21 +369,6 @@ const crudSchemas = reactive<CrudSchema[]>([
     }
   },
   {
-    field: 'recall',
-    label: '召回率',
-    search: { hidden: true },
-    table: { minWidth: 90, slots: { default: ({ row }: { row: AiModelItem }) => `${row.recall}%` } }
-  },
-  {
-    field: 'latencyMs',
-    label: '推理耗时',
-    search: { hidden: true },
-    table: {
-      minWidth: 100,
-      slots: { default: ({ row }: { row: AiModelItem }) => `${row.latencyMs} ms` }
-    }
-  },
-  {
     field: 'relatedAppIds',
     label: '关联应用',
     search: { hidden: true },
@@ -238,13 +383,21 @@ const crudSchemas = reactive<CrudSchema[]>([
     label: '操作',
     search: { hidden: true },
     table: {
-      width: 100,
+      width: 180,
       fixed: 'right',
       slots: {
         default: ({ row }: { row: AiModelItem }) => (
-          <BaseButton type="success" onClick={() => openDetail(row)}>
-            详情
-          </BaseButton>
+          <>
+            <BaseButton type="success" onClick={() => openDetail(row)}>
+              {UI.detail}
+            </BaseButton>
+            <BaseButton class="ml-8px" onClick={() => openCheck(row)}>
+              {UI.modelValidate}
+            </BaseButton>
+            <BaseButton type="primary" class="ml-8px" onClick={() => openChange(row)}>
+              维护
+            </BaseButton>
+          </>
         )
       }
     }
@@ -253,19 +406,18 @@ const crudSchemas = reactive<CrudSchema[]>([
 
 const { allSchemas } = useCrudSchemas(crudSchemas)
 
-onMounted(() => {
-  getList()
-  loadMeta()
-  loadInferences()
-})
+onMounted(loadAll)
 </script>
 
 <template>
   <ContentWrap>
     <Search :schema="allSchemas.searchSchema" @search="setSearchParams" @reset="setSearchParams" />
     <div class="mb-10px">
-      <BaseButton type="primary" @click="openCheck">{{ UI.modelCheck }}</BaseButton>
-      <BaseButton class="ml-8px" @click="getList">{{ UI.refresh }}</BaseButton>
+      <BaseButton @click="loadAll">{{ UI.refresh }}</BaseButton>
+      <span class="ai-model-tip">
+        本页登记版本、评测基准与生命周期阶段；应用启停不改变资产状态，只有「已发布」版本可被应用调用。
+        版本与状态维护、模型校验均从对应模型行的「维护」「校验」进入，对象为该行资产。
+      </span>
     </div>
     <Table
       v-model:currentPage="currentPage"
@@ -277,35 +429,47 @@ onMounted(() => {
       @register="tableRegister"
     />
 
-    <ElDrawer v-model="drawerVisible" title="算法模型详情" size="560px">
+    <ElDrawer v-model="drawerVisible" title="算法模型资产详情" size="600px">
       <template v-if="activeModel">
         <div class="ai-model-head">
           <ElTag type="primary" effect="light">{{ activeModel.modelCode }}</ElTag>
           <ElTag effect="light">{{ activeModel.modelType }}</ElTag>
-          <ElTag :type="activeModel.status === '运行中' ? 'success' : 'info'" effect="dark" round>
+          <ElTag :type="modelStageTagType(activeModel.status)" effect="dark" round>
             {{ activeModel.status }}
           </ElTag>
+          <ElTag effect="light">{{ activeModel.version }}</ElTag>
         </div>
         <ElDescriptions :column="1" border size="small">
           <ElDescriptionsItem label="模型名称">{{ activeModel.modelName }}</ElDescriptionsItem>
           <ElDescriptionsItem label="模型编码">{{ activeModel.modelCode }}</ElDescriptionsItem>
           <ElDescriptionsItem label="模型类型">{{ activeModel.modelType }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="版本">{{ activeModel.version }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="准确率">{{ activeModel.accuracy }}%</ElDescriptionsItem>
-          <ElDescriptionsItem label="召回率">{{ activeModel.recall }}%</ElDescriptionsItem>
+          <ElDescriptionsItem label="生命周期">{{ activeModel.status }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="当前版本">{{ activeModel.version }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="负责人">{{
+            activeModel.owner || '未指定'
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="更新时间">{{ activeModel.updatedAt }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="评测基准">{{
+            activeModel.evalDatasetRef || '尚未绑定测试数据集'
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="准确率（评测基准）"
+            >{{ activeModel.accuracy }}%</ElDescriptionsItem
+          >
+          <ElDescriptionsItem label="召回率（评测基准）"
+            >{{ activeModel.recall }}%</ElDescriptionsItem
+          >
           <ElDescriptionsItem label="平均推理耗时"
             >{{ activeModel.latencyMs }} ms</ElDescriptionsItem
           >
           <ElDescriptionsItem label="关联应用"
             >{{ activeModel.relatedAppIds.length }} 个</ElDescriptionsItem
           >
-          <ElDescriptionsItem label="更新时间">{{ activeModel.updatedAt }}</ElDescriptionsItem>
           <ElDescriptionsItem label="输入契约">{{ activeModel.inputContract }}</ElDescriptionsItem>
           <ElDescriptionsItem label="输出契约">{{ activeModel.outputContract }}</ElDescriptionsItem>
           <ElDescriptionsItem label="模型说明">{{ activeModel.description }}</ElDescriptionsItem>
           <ElDescriptionsItem label="复核反馈">
             共 {{ modelFeedback.total }} 条研判 · 已复核 {{ modelFeedback.reviewed }} 条 · 采纳率
-            {{ modelFeedback.adoptionRate }}%
+            {{ modelFeedback.reviewed ? `${modelFeedback.adoptionRate}%` : '—' }}
           </ElDescriptionsItem>
           <ElDescriptionsItem v-if="Object.keys(modelFeedback.tags).length" label="反馈标签">
             <ElTag
@@ -319,73 +483,234 @@ onMounted(() => {
             </ElTag>
           </ElDescriptionsItem>
         </ElDescriptions>
+
+        <div class="ai-model-block">
+          <div class="ai-model-block__title">反馈回流 · 迭代建议</div>
+          <p>{{ iterationHint }}</p>
+          <ElButton
+            size="small"
+            type="primary"
+            plain
+            @click="openChange(activeModel, undefined, iterationReason)"
+          >
+            登记新版本
+          </ElButton>
+        </div>
+
+        <div class="ai-model-block">
+          <div class="ai-model-block__title">{{ UI.modelChange }}</div>
+          <div v-if="activeChanges.length" class="ai-model-changes">
+            <div v-for="item in activeChanges" :key="item.id" class="ai-model-changes__row">
+              <div class="ai-model-changes__head">
+                <strong>{{ item.action }}</strong>
+                <span>{{ item.fromVersion }} → {{ item.toVersion }}</span>
+                <ElTag size="small" effect="light">{{ item.toStage }}</ElTag>
+                <span class="ai-model-changes__time">{{ item.changedAt }}</span>
+              </div>
+              <p>原因：{{ item.reason }}</p>
+              <p class="ai-model-changes__meta">
+                操作人 {{ item.operator }} · 评测依据 {{ item.datasetRef || '未指定' }} · 同步应用
+                {{ item.affectedAppCount }} 个
+              </p>
+            </div>
+          </div>
+          <p v-else class="ai-model-block__empty">
+            暂无变更记录，可通过「{{ UI.modelPublish }}」登记版本发布或阶段流转。
+          </p>
+        </div>
       </template>
     </ElDrawer>
 
-    <ElDialog v-model="checkVisible" title="模型校验" width="620px">
-      <div class="ai-check-model">
-        <span class="ai-check-list__label">校验对象</span>
-        <ElSelect v-model="checkModelId" style="width: 100%">
-          <ElOption
-            v-for="model in allModels"
-            :key="model.id"
-            :label="`${model.modelName} ${model.version}`"
-            :value="model.id"
-          />
-        </ElSelect>
-      </div>
-      <div class="ai-check-list">
-        <div
-          v-for="item in [
-            { label: '输入契约完整性', value: '量纲 · 来源标识 · 时间语义齐备' },
-            { label: '时间语义一致性', value: '按来源标注，北京时间可对齐' },
-            { label: '输出契约一致性', value: '结论 / 置信度 / 证据链字段齐备' },
-            { label: '推理耗时基线', value: '抽样 200 次，均在基线范围内' }
-          ]"
-          :key="item.label"
-          class="ai-check-list__row"
-        >
-          <span class="ai-check-list__label">{{ item.label }}</span>
-          <ElTag type="success" size="small" effect="light">通过</ElTag>
-          <span class="ai-check-list__value">{{ item.value }}</span>
+    <ElDialog v-model="checkVisible" width="720px">
+      <template #header>
+        <span>模型校验 · {{ checkTarget?.modelName }} {{ checkTarget?.version }}</span>
+      </template>
+      <template v-if="checkTarget">
+        <div class="ai-check-target">
+          <span
+            >校验对象：{{ checkTarget.modelCode }} · {{ checkTarget.modelName }}
+            {{ checkTarget.version }}</span
+          >
+          <ElTag :type="modelStageTagType(checkTarget.status)" size="small" effect="dark" round>
+            {{ checkTarget.status }}
+          </ElTag>
+          <span>负责人 {{ checkTarget.owner || '未指定' }}</span>
         </div>
-      </div>
+        <div class="ai-check-model">
+          <span class="ai-check-list__label">切换校验对象</span>
+          <ElSelect v-model="checkModelId" style="width: 100%">
+            <ElOption
+              v-for="model in allModels"
+              :key="model.id"
+              :label="`${model.modelName} ${model.version}`"
+              :value="model.id"
+            />
+          </ElSelect>
+        </div>
 
-      <div class="ai-check-dataset">
-        <div class="ai-check-dataset__title">
-          测试数据集回归 · 命中 {{ checkDatasetHits.length }} 条数据集 / {{ checkExpectedTotal }}
-          步用例
+        <div class="ai-check-list">
+          <div v-for="item in checkItems" :key="item.label" class="ai-check-list__row">
+            <span class="ai-check-list__label">{{ item.label }}</span>
+            <ElTag
+              size="small"
+              effect="light"
+              :type="item.state === '通过' ? 'success' : item.state === '关注' ? 'warning' : 'info'"
+            >
+              {{ item.state }}
+            </ElTag>
+            <span class="ai-check-list__value"> {{ item.basis }}；判定：{{ item.detail }} </span>
+          </div>
         </div>
-        <div v-for="item in checkDatasetHits" :key="item.code" class="ai-check-list__row">
-          <span class="ai-check-list__label">{{ item.code }}</span>
-          <ElTag size="small" effect="light" type="primary">{{ item.hitSteps.length }} 步</ElTag>
-          <span class="ai-check-list__value">{{ item.name }}</span>
+
+        <div class="ai-check-dataset">
+          <div class="ai-check-dataset__title">
+            校验依据 · 测试数据集回归（命中 {{ checkDatasetHits.length }} 条数据集 /
+            {{ checkExpectedTotal }} 步用例）
+          </div>
+          <div v-for="item in checkDatasetHits" :key="item.code" class="ai-check-list__row">
+            <span class="ai-check-list__label">{{ item.code }}</span>
+            <ElTag size="small" effect="light" type="primary">{{ item.hitSteps.length }} 步</ElTag>
+            <span class="ai-check-list__value">{{ item.name }}</span>
+          </div>
+          <p v-if="!checkDatasetHits.length" class="ai-check-list__hint">
+            当前模型未被任何测试数据集引用，可先在测试数据集页补充对应用例。
+          </p>
+          <p class="ai-check-list__hint">
+            已回归 {{ checkRegression.total }} 步，其中
+            {{ checkRegression.pending }} 步待人工复核；研判记录
+            {{ checkRows.length }} 条。是否符合预期以人工复核结论为准，
+            未执行回归时可到「测试数据集」页一键试运行。
+          </p>
         </div>
-        <p v-if="!checkDatasetHits.length" class="ai-check-list__hint">
-          当前模型未被任何测试数据集引用，可先在测试数据集页补充对应用例。
-        </p>
-        <p class="ai-check-list__hint">
-          已回归 {{ checkRegression.total }} 步，其中 {{ checkRegression.pending }}
-          步待人工复核；是否符合预期以人工复核结论为准，未执行回归时可到「测试数据集」页一键试运行。
-        </p>
-      </div>
-      <p class="ai-check-list__hint">校验基于演示态样本，用于内部演示，不代表现场效能。</p>
+
+        <div
+          class="ai-check-conclusion"
+          :class="{ 'ai-check-conclusion--warn': checkConcernCount }"
+        >
+          <strong>校验结论</strong>
+          <span>{{ checkConclusion }}</span>
+        </div>
+        <p class="ai-check-list__hint"
+          >校验基于演示态样本与登记元数据，用于内部演示，不代表现场效能。</p
+        >
+      </template>
+      <template #footer>
+        <ElButton @click="checkVisible = false">关闭</ElButton>
+        <ElButton v-if="checkTarget" type="primary" @click="openChange(checkTarget, undefined)">
+          去维护该模型
+        </ElButton>
+      </template>
     </ElDialog>
+
+    <AiModelChangeDialog
+      v-if="changeVisible"
+      v-model="changeVisible"
+      :model="changeModel"
+      :playbooks="playbooks"
+      :initial-action="changeInitialAction"
+      :preset-reason="changePresetReason"
+      @success="loadAll"
+    />
   </ContentWrap>
 </template>
 
 <style scoped lang="less">
+.ai-model-tip {
+  margin-left: 12px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .ai-model-head {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 16px;
+}
+
+.ai-model-block {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--el-border-color-lighter);
+
+  &__title {
+    margin-bottom: 8px;
+    color: var(--el-text-color-primary);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  &__empty {
+    margin: 8px 0 0;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+  }
+
+  p {
+    margin: 0 0 10px;
+    color: var(--el-text-color-regular);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+}
+
+.ai-model-changes {
+  overflow: hidden;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+
+  &__row {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    font-size: 12px;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    p {
+      margin: 6px 0 0;
+      color: var(--el-text-color-regular);
+    }
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--el-text-color-primary);
+  }
+
+  &__time {
+    margin-left: auto;
+    color: var(--el-text-color-secondary);
+  }
+
+  .ai-model-changes__meta {
+    color: var(--el-text-color-secondary);
+  }
+}
+
+.ai-check-target {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
 }
 
 .ai-check-model {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .ai-check-dataset {
@@ -401,10 +726,31 @@ onMounted(() => {
   }
 }
 
+.ai-check-conclusion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--el-color-success-light-9);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+
+  &--warn {
+    background: var(--el-color-warning-light-9);
+  }
+
+  strong {
+    flex-shrink: 0;
+    color: var(--el-text-color-primary);
+  }
+}
+
 .ai-check-list {
   &__row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 10px;
     padding: 8px 0;
     border-bottom: 1px solid var(--el-border-color-lighter);
@@ -412,20 +758,24 @@ onMounted(() => {
   }
 
   &__label {
-    width: 130px;
+    width: 150px;
     flex-shrink: 0;
     color: var(--el-text-color-regular);
+    line-height: 1.6;
   }
 
   &__value {
+    flex: 1;
     color: var(--el-text-color-secondary);
     font-size: 12px;
+    line-height: 1.6;
   }
 
   &__hint {
     margin: 12px 0 0;
     color: var(--el-text-color-secondary);
     font-size: 12px;
+    line-height: 1.6;
   }
 }
 

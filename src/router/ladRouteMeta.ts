@@ -125,7 +125,8 @@ export const LAD_PAGE_META: Record<string, LadPageMeta> = {
     pageType: 'list',
     reqModule: '10-模型',
     styleKernel: ['style-kernel/list-page-core.md'],
-    phaseNote: '算法模型资产列表与模型校验演示（演示态模拟数据）。'
+    phaseNote:
+      '算法模型资产台账：版本、评测基准、生命周期阶段与变更记录；行内校验明确对象与判定依据，发布新版本时同步应用绑定版本（演示态模拟数据）。'
   },
   'ai-inferences': {
     pageKey: 'ai-inferences',

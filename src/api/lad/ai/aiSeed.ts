@@ -155,7 +155,9 @@ export const AI_MODEL_SEED: AiModelItem[] = [
     recall: 94.3,
     latencyMs: 86,
     relatedAppIds: ['ai-app-01'],
-    status: '运行中',
+    status: '已发布',
+    evalDatasetRef: 'PB-APPROACH',
+    owner: '算法组 · 多源融合',
     updatedAt: '2026-12-20 14:22:10',
     description: '面向雷达、无线侦测、光电、ADS-B 的时空对齐与航迹关联，量纲与时间语义按来源标注。'
   },
@@ -171,7 +173,9 @@ export const AI_MODEL_SEED: AiModelItem[] = [
     recall: 90.6,
     latencyMs: 124,
     relatedAppIds: ['ai-app-02'],
-    status: '运行中',
+    status: '已发布',
+    evalDatasetRef: 'PB-APPROACH',
+    owner: '算法组 · 时序预测',
     updatedAt: '2026-12-18 10:05:44',
     description: '基于时序航迹与防区区划的短时外推，输出侵入概率与意图类别。'
   },
@@ -187,7 +191,9 @@ export const AI_MODEL_SEED: AiModelItem[] = [
     recall: 93.9,
     latencyMs: 72,
     relatedAppIds: ['ai-app-03'],
-    status: '运行中',
+    status: '已发布',
+    evalDatasetRef: 'PB-APPROACH',
+    owner: '算法组 · 威胁研判',
     updatedAt: '2026-12-21 16:38:02',
     description: '固定计算链与多维特征融合联合判级，段落与公式出处见技术交底书。'
   },
@@ -203,7 +209,9 @@ export const AI_MODEL_SEED: AiModelItem[] = [
     recall: 89.2,
     latencyMs: 98,
     relatedAppIds: ['ai-app-04'],
-    status: '运行中',
+    status: '已发布',
+    evalDatasetRef: 'PB-SWARM',
+    owner: '算法组 · 编队识别',
     updatedAt: '2026-12-15 09:12:31',
     description: '多机协同编队聚类，供蜂群维度威胁判级与处置模式选择。'
   },
@@ -219,7 +227,9 @@ export const AI_MODEL_SEED: AiModelItem[] = [
     recall: 92.1,
     latencyMs: 156,
     relatedAppIds: ['ai-app-05'],
-    status: '运行中',
+    status: '已发布',
+    evalDatasetRef: 'PB-EO-FALSE',
+    owner: '算法组 · 图像复核',
     updatedAt: '2026-12-19 11:47:19',
     description: '小目标检测与外形特征比对，用于抑制虚警并归档图像证据。'
   },
@@ -235,7 +245,9 @@ export const AI_MODEL_SEED: AiModelItem[] = [
     recall: 90.4,
     latencyMs: 64,
     relatedAppIds: ['ai-app-06'],
-    status: '运行中',
+    status: '已发布',
+    evalDatasetRef: 'PB-APPROACH',
+    owner: '算法组 · 策略推荐',
     updatedAt: '2026-12-17 15:30:08',
     description: '结合态势与资源状态推荐预案，结论须经指挥员人工确认后触发。'
   },
@@ -251,9 +263,29 @@ export const AI_MODEL_SEED: AiModelItem[] = [
     recall: 88.4,
     latencyMs: 210,
     relatedAppIds: ['ai-app-07'],
-    status: '运行中',
+    status: '已发布',
+    evalDatasetRef: 'PB-APPROACH',
+    owner: '算法组 · 事件复盘',
     updatedAt: '2026-12-22 18:20:41',
     description: '面向归档阶段的过程归并与成效对比，摘要供人工修订后归档，不参与实时处置。'
+  },
+  {
+    id: 'ai-model-08',
+    modelCode: 'MDL-ANOM-008',
+    modelName: '低空轨迹异常检测候选模型',
+    modelType: '异常检测',
+    version: 'V0.9.0',
+    inputContract: '连续航迹序列、区域图层、历史同类航迹基线',
+    outputContract: '异常得分、异常类型、偏离基线幅度',
+    accuracy: 88.5,
+    recall: 86.1,
+    latencyMs: 142,
+    relatedAppIds: [],
+    status: '待验证',
+    owner: '算法组 · 异常检测',
+    updatedAt: '2026-12-23 15:08:26',
+    description:
+      '候选版本：尚未绑定智能应用、未进入测试数据集回归，需完成评测基准校验后由人工确认发布。'
   }
 ]
 

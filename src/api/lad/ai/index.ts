@@ -1,5 +1,6 @@
 import { SUCCESS_CODE } from '@/constants'
 import {
+  changeAiModel,
   getAiAppById,
   getAiInferenceById,
   getAiModelById,
@@ -7,6 +8,7 @@ import {
   queryAiApps,
   queryAiDataSources,
   queryAiInferences,
+  queryAiModelChanges,
   queryAiModels,
   queryAiPlaybooks,
   queryAiRoadmap,
@@ -19,6 +21,8 @@ import type {
   AiAppItem,
   AiInferenceItem,
   AiListResult,
+  AiModelChangeInput,
+  AiModelChangeItem,
   AiModelItem,
   AiOverview,
   AiPlaybookItem,
@@ -67,6 +71,18 @@ export function getAiModelDetailApi(params: {
   id: string
 }): Promise<IResponse<AiModelItem | undefined>> {
   return local(getAiModelById(params.id))
+}
+
+export function changeAiModelApi(
+  data: AiModelChangeInput
+): Promise<IResponse<AiModelChangeItem | undefined>> {
+  return local(changeAiModel(data))
+}
+
+export function getAiModelChangeListApi(params: {
+  modelId?: string
+}): Promise<IResponse<AiModelChangeItem[]>> {
+  return local(queryAiModelChanges(params.modelId))
 }
 
 export function getAiInferenceListApi(
@@ -127,6 +143,7 @@ export type {
   AiAppItem,
   AiEvidenceItem,
   AiInferenceItem,
+  AiModelChangeItem,
   AiModelItem,
   AiOverview,
   AiPlaybookItem,
@@ -141,8 +158,15 @@ export type {
 export {
   AI_CAPABILITY_CATEGORIES,
   AI_FEEDBACK_TAGS,
+  AI_MODEL_STAGES,
   AI_STAGES,
   AI_TRIGGER_MODES,
   AI_TRIGGER_SOURCES
 } from './types'
-export type { AiFeedbackTag, AiRoadmapItem, AiTriggerMode, AiTriggerSource } from './types'
+export type {
+  AiFeedbackTag,
+  AiModelStage,
+  AiRoadmapItem,
+  AiTriggerMode,
+  AiTriggerSource
+} from './types'
