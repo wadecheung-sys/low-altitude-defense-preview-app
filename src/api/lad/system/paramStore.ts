@@ -88,21 +88,21 @@ const PARAM_SEED: SystemParam[] = [
   {
     id: 'sp-022',
     paramKey: 'control.adsb.filter.range.km',
-    paramName: 'ADS-B距离筛选范围（km）',
+    paramName: 'ADS-B半径筛选范围（km）',
     group: '管制',
     valueType: 'number',
     paramValue: 25,
-    remark: 'ADS-B 数据的筛选范围，单位 km',
+    remark: 'ADS-B 数据的半径筛选范围，单位 km',
     updatedAt: '2026-12-23 17:00:00'
   },
   {
     id: 'sp-023',
     paramKey: 'control.adsb.civil.avoidance.range.km',
-    paramName: 'ADS-B民航避让范围（km）',
+    paramName: 'ADS-B高度筛选范围（km）',
     group: '管制',
     valueType: 'number',
     paramValue: 3,
-    remark: 'ADS-B 民航目标避让范围，单位 km',
+    remark: 'ADS-B 数据的高度筛选范围，单位 km',
     updatedAt: '2026-12-23 17:00:00'
   },
   {
@@ -213,7 +213,7 @@ function cloneParamSeed(): SystemParam[] {
 
 let allParams: SystemParam[] = cloneParamSeed()
 
-export const SYSTEM_PARAM_STORE_VERSION = 13
+export const SYSTEM_PARAM_STORE_VERSION = 14
 
 function ensureStoreVersion() {
   const g = globalThis as { __ladSystemParamStoreVer?: number }
