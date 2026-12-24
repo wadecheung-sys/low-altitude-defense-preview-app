@@ -7,8 +7,13 @@ import { Table } from '@/components/Table'
 import { BaseButton } from '@/components/Button'
 import { useTable } from '@/hooks/web/useTable'
 import { CrudSchema, useCrudSchemas } from '@/hooks/web/useCrudSchemas'
-import { getAiAppListApi, getAiOverviewApi, toggleAiAppApi } from '@/api/lad/ai'
-import type { AiAppItem, AiOverview } from '@/api/lad/ai'
+import {
+  getAiAppListApi,
+  getAiModelStageMapApi,
+  getAiOverviewApi,
+  toggleAiAppApi
+} from '@/api/lad/ai'
+import type { AiAppItem, AiModelStage, AiOverview } from '@/api/lad/ai'
 import AiAppDetailDialog from './components/AiAppDetailDialog.vue'
 import AiInferenceRunDialog from './components/AiInferenceRunDialog.vue'
 import {
@@ -30,10 +35,12 @@ const runSource = ref<'toolbar' | 'app'>('toolbar')
 const runAppId = ref<string>()
 const togglingId = ref<string | null>(null)
 const overview = ref<AiOverview | null>(null)
+const modelStages = ref<Record<string, AiModelStage>>({})
 
 async function loadOverview() {
-  const res = await getAiOverviewApi()
-  overview.value = res.data
+  const [overviewRes, stageRes] = await Promise.all([getAiOverviewApi(), getAiModelStageMapApi()])
+  overview.value = overviewRes.data
+  modelStages.value = stageRes.data
 }
 
 const setSearchParams = (params: Recordable) => {
@@ -238,14 +245,24 @@ const crudSchemas = reactive<CrudSchema[]>([
             <BaseButton type="success" onClick={() => openDetail(row)}>
               {UI.detail}
             </BaseButton>
-            <BaseButton
-              type="primary"
+            <span
               class="ml-8px"
-              disabled={row.status !== '运行中'}
-              onClick={() => openRun(row)}
+              title={
+                row.status !== '运行中'
+                  ? '应用已停用，请先在智能应用目录启用'
+                  : modelStages.value[row.modelId] !== '已发布'
+                    ? `关联模型为「${modelStages.value[row.modelId] || '未登记'}」，仅已发布版本可被调用`
+                    : ''
+              }
             >
-              {UI.run}
-            </BaseButton>
+              <BaseButton
+                type="primary"
+                disabled={row.status !== '运行中' || modelStages.value[row.modelId] !== '已发布'}
+                onClick={() => openRun(row)}
+              >
+                {UI.run}
+              </BaseButton>
+            </span>
           </>
         )
       }

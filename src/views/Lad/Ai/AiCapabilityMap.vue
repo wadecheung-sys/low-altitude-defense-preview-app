@@ -3,8 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElButton, ElTag } from 'element-plus'
 import { ContentWrap } from '@/components/ContentWrap'
-import { getAiAppListApi, getAiInferenceListApi } from '@/api/lad/ai'
-import type { AiAppItem, AiInferenceItem } from '@/api/lad/ai'
+import { getAiAppListApi, getAiInferenceListApi, getAiModelStageMapApi } from '@/api/lad/ai'
+import type { AiAppItem, AiInferenceItem, AiModelStage } from '@/api/lad/ai'
 import type { AiStage } from '@/api/lad/ai/types'
 import AiAppDetailDialog from './components/AiAppDetailDialog.vue'
 import AiInferenceRunDialog from './components/AiInferenceRunDialog.vue'
@@ -73,6 +73,7 @@ const STAGE_GUIDES: StageGuide[] = [
 const router = useRouter()
 const apps = ref<AiAppItem[]>([])
 const inferences = ref<AiInferenceItem[]>([])
+const modelStages = ref<Record<string, AiModelStage>>({})
 const selectedStage = ref<AiStage>('发现')
 const detailVisible = ref(false)
 const runVisible = ref(false)
@@ -92,13 +93,25 @@ const totalPending = computed(
 const stagePending = computed(
   () => stageRecords.value.filter((item) => item.reviewStatus === '待复核').length
 )
-const stageRunning = computed(
-  () => stageApps.value.filter((item) => item.status === '运行中').length
-)
+/** 能力可调用需同时满足：应用已启用，且其绑定模型处于「已发布」阶段 */
+function isAvailable(app: AiAppItem) {
+  return app.status === '运行中' && modelStages.value[app.modelId] === '已发布'
+}
+
+function unavailableReason(app: AiAppItem) {
+  if (app.status !== '运行中') return '应用已停用，请到智能应用目录启用'
+  return `关联模型当前为「${modelStages.value[app.modelId] || '未登记'}」，只有已发布版本可被调用，请到算法模型资产维护`
+}
 
 function appsForStage(stage: AiStage) {
   return apps.value.filter((item) => item.stage === stage)
 }
+
+function availableForStage(stage: AiStage) {
+  return appsForStage(stage).filter(isAvailable).length
+}
+
+const stageAvailable = computed(() => stageApps.value.filter(isAvailable).length)
 
 function pendingForStage(stage: AiStage) {
   const ids = new Set(appsForStage(stage).map((item) => item.id))
@@ -143,12 +156,14 @@ function openTargetRecords(record: AiInferenceItem) {
 }
 
 async function loadData() {
-  const [appRes, inferenceRes] = await Promise.all([
+  const [appRes, inferenceRes, stageRes] = await Promise.all([
     getAiAppListApi({ pageIndex: 1, pageSize: 100 }),
-    getAiInferenceListApi({ pageIndex: 1, pageSize: 100 })
+    getAiInferenceListApi({ pageIndex: 1, pageSize: 100 }),
+    getAiModelStageMapApi()
   ])
   apps.value = appRes.data.list
   inferences.value = inferenceRes.data.list
+  modelStages.value = stageRes.data
 }
 
 onMounted(loadData)
@@ -195,8 +210,8 @@ onMounted(loadData)
           </span>
           <span class="ai-cap-stage__objective">{{ guide.title }}</span>
           <span class="ai-cap-stage__count">
-            {{ appsForStage(guide.stage).filter((app) => app.status === '运行中').length }} /
-            {{ appsForStage(guide.stage).length }} 项能力可用
+            {{ availableForStage(guide.stage) }} /
+            {{ appsForStage(guide.stage).length }} 项能力可调用
           </span>
         </span>
       </button>
@@ -209,7 +224,7 @@ onMounted(loadData)
             <h3>{{ currentGuide.stage }}环节 · 可用能力</h3>
             <p>{{ currentGuide.objective }}</p>
           </div>
-          <span>{{ stageRunning }} 项运行中</span>
+          <span>{{ stageAvailable }} / {{ stageApps.length }} 项可调用</span>
         </div>
 
         <div class="ai-cap-app-grid">
@@ -219,9 +234,18 @@ onMounted(loadData)
                 <span class="ai-cap-app__code">{{ app.appCode }}</span>
                 <h4>{{ app.appName }}</h4>
               </div>
-              <ElTag :type="app.status === '运行中' ? 'success' : 'info'" effect="light">
-                {{ app.status }}
-              </ElTag>
+              <div class="ai-cap-app__tags">
+                <ElTag :type="app.status === '运行中' ? 'success' : 'info'" effect="light">
+                  {{ app.status }}
+                </ElTag>
+                <ElTag
+                  :type="modelStages[app.modelId] === '已发布' ? 'success' : 'warning'"
+                  size="small"
+                  effect="light"
+                >
+                  模型 {{ modelStages[app.modelId] || '未登记' }}
+                </ElTag>
+              </div>
             </div>
             <p class="ai-cap-app__desc">{{ app.description }}</p>
             <dl class="ai-cap-app__contract">
@@ -247,12 +271,15 @@ onMounted(loadData)
               <ElButton
                 size="small"
                 type="primary"
-                :disabled="app.status !== '运行中'"
+                :disabled="!isAvailable(app)"
                 @click="openRun(app)"
               >
                 试运行
               </ElButton>
             </div>
+            <p v-if="!isAvailable(app)" class="ai-cap-app__blocked">
+              {{ unavailableReason(app) }}
+            </p>
           </article>
         </div>
       </main>
@@ -607,10 +634,24 @@ onMounted(loadData)
     line-height: 1.5;
   }
 
+  &__tags {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
   &__actions {
     display: flex;
     justify-content: flex-end;
     margin-top: 12px;
+  }
+
+  &__blocked {
+    margin: 8px 0 0;
+    color: var(--el-color-warning);
+    font-size: 11px;
+    line-height: 1.5;
   }
 }
 

@@ -32,6 +32,7 @@ import type {
   AiRunInput,
   AiRunResult
 } from './types'
+import type { AiModelStage } from './types'
 
 /**
  * AI 智能应用演示态接口：直接返回本地内存数据源，不发起网络请求、不依赖算法服务。
@@ -71,6 +72,15 @@ export function getAiModelDetailApi(params: {
   id: string
 }): Promise<IResponse<AiModelItem | undefined>> {
   return local(getAiModelById(params.id))
+}
+
+/**
+ * 供业务页面判断能力是否可调用：模型只有「已发布」阶段才能被智能应用加载。
+ * 应用启停与模型生命周期是两套语义，页面需同时满足才显示「可调用」。
+ */
+export function getAiModelStageMapApi(): Promise<IResponse<Record<string, AiModelStage>>> {
+  const list = queryAiModels({ pageIndex: 1, pageSize: 100 }).list
+  return local(Object.fromEntries(list.map((item) => [item.id, item.status])))
 }
 
 export function changeAiModelApi(

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import {
   ElAlert,
   ElButton,
@@ -21,10 +21,11 @@ import {
   AI_CUSTOM_SCENARIO_ID,
   aiScenarioOptions,
   getAiAppListApi,
+  getAiModelStageMapApi,
   getAiScenarioPreset,
   runAiInferenceApi
 } from '@/api/lad/ai'
-import type { AiAppItem, AiRunResult } from '@/api/lad/ai'
+import type { AiAppItem, AiModelStage, AiRunResult } from '@/api/lad/ai'
 import { AI_RUN_STEP_TITLES } from '../aiConstants'
 import AiEvidenceChain from './AiEvidenceChain.vue'
 
@@ -55,6 +56,7 @@ const visible = computed({
 })
 
 const apps = ref<AiAppItem[]>([])
+const modelStages = ref<Record<string, AiModelStage>>({})
 const running = ref(false)
 const activeStep = ref(0)
 const result = ref<AiRunResult | null>(null)
@@ -72,8 +74,25 @@ const lockedApp = computed(() => props.source !== 'toolbar' && !!props.appId)
 const lockContext = computed(() => props.source === 'incident')
 const currentApp = computed(() => apps.value.find((item) => item.id === form.appId))
 /** 自由试运行只允许选择运行中的应用；锁定入口若指向已停用应用则明确提示，不静默换应用 */
-const runnableApps = computed(() => apps.value.filter((item) => item.status === '运行中'))
+/** 自由试运行下拉只列「应用中 + 模型已发布」的可调用能力，避免选中后才报错 */
+const runnableApps = computed(() =>
+  apps.value.filter(
+    (item) => item.status === '运行中' && modelStages.value[item.modelId] === '已发布'
+  )
+)
 const appDisabled = computed(() => !!currentApp.value && currentApp.value.status !== '运行中')
+/** 模型资产只有「已发布」阶段可被加载；应用运行中不等于模型可调用 */
+const modelStage = computed(() =>
+  currentApp.value ? modelStages.value[currentApp.value.modelId] : undefined
+)
+const modelBlocked = computed(() => !!currentApp.value && modelStage.value !== '已发布')
+const runBlocked = computed(() => appDisabled.value || modelBlocked.value)
+const blockedReason = computed(() => {
+  if (appDisabled.value) return '该应用已停用，需先在智能应用目录启用后才能试运行'
+  if (modelBlocked.value)
+    return `关联模型「${currentApp.value?.modelName} ${currentApp.value?.version}」当前为「${modelStage.value || '未登记'}」，只有已发布版本可被调用，请到算法模型资产维护`
+  return ''
+})
 const customScenario = computed(() => form.scenarioId === AI_CUSTOM_SCENARIO_ID)
 const selectedScenarioSummary = computed(
   () => getAiScenarioPreset(form.appId, form.scenarioId)?.inputSummary || '按应用默认输入契约'
@@ -90,7 +109,7 @@ const sourceHint = computed(() => {
     return '目标与事件沿用当前事件，应用固定为威胁等级智能评估；仅需选择研判场景。'
   if (props.source === 'app')
     return '应用由列表指定，本次试运行不可切换；请指定目标、事件与研判场景。'
-  return '自由试运行：可选择任一已启用应用，并指定目标、事件与研判场景。'
+  return '自由试运行：可从当前可调用的能力中选择应用（应用需启用且模型已发布），并指定目标、事件与研判场景。'
 })
 
 const STEP_HINTS = [
@@ -106,9 +125,13 @@ function resetScenario() {
   form.scenario = ''
 }
 
-async function loadApps() {
-  const res = await getAiAppListApi({ pageIndex: 1, pageSize: 100 })
-  apps.value = res.data.list
+async function loadContexts() {
+  const [appRes, stageRes] = await Promise.all([
+    getAiAppListApi({ pageIndex: 1, pageSize: 100 }),
+    getAiModelStageMapApi()
+  ])
+  apps.value = appRes.data.list
+  modelStages.value = stageRes.data
   form.appId = props.appId || runnableApps.value[0]?.id || ''
   form.targetId = props.targetId?.trim() || 'UAV-20261223-0031'
   form.eventId = props.eventId?.trim() || 'EVT-20261223-0031'
@@ -122,6 +145,15 @@ watch(
   }
 )
 
+/** 弹窗每次打开都重新读取应用与模型阶段，避免维护动作后状态不同步 */
+watch(
+  () => props.modelValue,
+  (open) => {
+    if (open) loadContexts()
+  },
+  { immediate: true }
+)
+
 const delay = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
 async function start() {
@@ -129,8 +161,8 @@ async function start() {
     ElMessage.warning('请选择智能应用')
     return
   }
-  if (appDisabled.value) {
-    ElMessage.warning('该应用已停用，请先在智能应用目录启用后再试运行')
+  if (runBlocked.value) {
+    ElMessage.warning(blockedReason.value || '当前能力不可试运行')
     return
   }
   running.value = true
@@ -158,7 +190,11 @@ async function start() {
     }
     emit('success')
   } else {
-    ElMessage.warning('试运行未执行：应用或其关联模型已停用')
+    ElMessage.warning(
+      modelBlocked.value
+        ? `试运行未执行：关联模型当前为「${modelStage.value || '未登记'}」，仅已发布版本可调用`
+        : '试运行未执行：应用已停用，请先在智能应用目录启用'
+    )
   }
 }
 
@@ -168,8 +204,6 @@ function reset() {
   result.value = null
   stepHint.value = ''
 }
-
-onMounted(loadApps)
 </script>
 
 <template>
@@ -182,11 +216,11 @@ onMounted(loadApps)
   >
     <ElAlert type="info" :closable="false" show-icon :title="sourceHint" class="ai-run-hint" />
     <ElAlert
-      v-if="appDisabled"
+      v-if="runBlocked"
       type="warning"
       :closable="false"
       show-icon
-      title="该应用已停用，需先在智能应用目录启用后才能试运行"
+      :title="blockedReason"
       class="ai-run-hint"
     />
 
@@ -195,6 +229,14 @@ onMounted(loadApps)
         <div v-if="lockedApp" class="ai-run-form__locked">
           <ElTag type="primary" effect="light">{{ currentApp?.appName }}</ElTag>
           <span>调用 {{ currentApp?.modelName || '—' }} {{ currentApp?.version || '' }}</span>
+          <ElTag
+            v-if="modelStage"
+            :type="modelStage === '已发布' ? 'success' : 'warning'"
+            effect="light"
+            size="small"
+          >
+            {{ modelStage }}
+          </ElTag>
         </div>
         <template v-else>
           <ElSelect
@@ -210,7 +252,9 @@ onMounted(loadApps)
               :value="app.id"
             />
           </ElSelect>
-          <span class="ai-run-form__hint">调用 {{ currentApp?.modelName || '—' }}</span>
+          <span class="ai-run-form__hint">
+            调用 {{ currentApp?.modelName || '—' }} · 模型阶段 {{ modelStage || '未登记' }}
+          </span>
         </template>
       </ElFormItem>
       <ElFormItem label="目标ID">
@@ -289,7 +333,7 @@ onMounted(loadApps)
 
     <template #footer>
       <ElButton @click="visible = false">关闭</ElButton>
-      <ElButton type="primary" :loading="running" :disabled="appDisabled" @click="start">
+      <ElButton type="primary" :loading="running" :disabled="runBlocked" @click="start">
         {{ result ? '重新试运行' : '开始试运行' }}
       </ElButton>
     </template>

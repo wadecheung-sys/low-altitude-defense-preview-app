@@ -130,9 +130,7 @@ onMounted(async () => {
               <span class="ai-play-step__id">{{ step.inferenceId }}</span>
             </div>
             <div class="ai-play-step__input">输入摘要：{{ step.inputSummary }}</div>
-            <div v-if="step.expected" class="ai-play-step__expected">
-              预期输出：{{ step.expected }}
-            </div>
+            <div v-if="step.expected" class="ai-play-step__expected">{{ step.expected }}</div>
           </div>
         </div>
       </div>
