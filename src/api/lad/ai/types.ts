@@ -24,7 +24,7 @@ export type AiReviewStatus = (typeof AI_REVIEW_STATUSES)[number]
 export const AI_TRIGGER_MODES = ['事件驱动', '周期触发', '人工触发'] as const
 export type AiTriggerMode = (typeof AI_TRIGGER_MODES)[number]
 
-export const AI_TRIGGER_SOURCES = ['自动触发', '试运行', '演示剧本'] as const
+export const AI_TRIGGER_SOURCES = ['自动触发', '试运行', '测试数据集'] as const
 export type AiTriggerSource = (typeof AI_TRIGGER_SOURCES)[number]
 
 export const AI_FEEDBACK_TAGS = ['结论正确', '误报', '来源缺失', '处置建议偏差'] as const
@@ -120,7 +120,7 @@ export interface AiRunInput {
   /** 预设场景 ID；选中自定义场景时不传，改用 scenario 文本 */
   scenarioId?: string
   scenario?: string
-  /** 演示剧本串联时，上一环节的结论作为下一环节的输入上下文 */
+  /** 测试数据集串联运行时，上一环节的结论作为下一环节的输入上下文 */
   chainContext?: string
   triggerSource?: AiTriggerSource
 }

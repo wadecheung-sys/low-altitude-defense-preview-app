@@ -456,7 +456,7 @@ export const ladAsyncRouterMap: AppRouteRecordRaw[] = [
         name: 'LadAiPlaybooks',
         component: aiPlaybookListPage,
         meta: ladMeta('ai-playbooks', {
-          title: '演示剧本'
+          title: '测试数据集'
         })
       }
     ]

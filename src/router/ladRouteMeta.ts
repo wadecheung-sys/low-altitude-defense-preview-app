@@ -144,9 +144,10 @@ export const LAD_PAGE_META: Record<string, LadPageMeta> = {
   'ai-playbooks': {
     pageKey: 'ai-playbooks',
     pageType: 'list',
-    reqModule: '10-剧本',
+    reqModule: '10-数据集',
     styleKernel: ['style-kernel/list-page-core.md'],
-    phaseNote: '典型场景剧本一键串联多应用，链路上下文写入研判记录（演示态模拟数据）。'
+    phaseNote:
+      '典型场景测试数据集：预设输入样本与链路步骤，一键串联多应用，链路上下文写入研判记录（演示态模拟数据）。'
   },
   'system-params': {
     pageKey: 'system-params',

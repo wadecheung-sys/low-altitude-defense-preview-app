@@ -484,7 +484,7 @@ export const LAD_PERMISSION_SEED: AuthPermissionNode[] = [
           {
             id: 'pm-ai-playbooks',
             parentId: 'pm-ai',
-            name: '演示剧本',
+            name: '测试数据集',
             permCode: 'lad:ai:playbooks',
             nodeType: 'menu',
             path: '/lad/ai/playbooks',

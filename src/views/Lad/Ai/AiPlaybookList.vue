@@ -59,8 +59,8 @@ onMounted(async () => {
       class="ai-play-hint"
       type="info"
       :closable="false"
-      title="典型场景剧本 · 一键串联能力闭环"
-      description="按发现 → 评估 → 处置 → 结束依次调用已登记的智能应用，上一环结论作为下一环的链路上下文写入证据链；每步产出结论、置信度并落到研判记录等待人工复核。本演示原型不实现调度器。"
+      title="典型场景测试数据集 · 一键串联能力闭环"
+      description="每条数据集 = 一组预设输入样本（态势 / 目标 ID / 事件 ID）+ 一条链路步骤清单（智能应用 × 研判场景）。一键试运行按发现 → 评估 → 处置 → 结束依次调用，上一环结论作为下一环的链路上下文写入证据链；每步产出结论、置信度并落到研判记录等待人工复核。本演示原型不实现调度器。"
       show-icon
     />
 
@@ -77,12 +77,12 @@ onMounted(async () => {
             <span class="ai-play-card__stage">{{ stage }}</span>
             <span v-if="index < stagePath(pb).length - 1" class="ai-play-card__arrow">→</span>
           </template>
-          <span class="ai-play-card__count">{{ pb.steps.length }} 个环节</span>
+          <span class="ai-play-card__count">{{ pb.steps.length }} 条用例</span>
         </div>
         <div class="ai-play-card__foot">
           <span class="ai-play-card__target">目标 {{ pb.targetId }}</span>
           <ElButton type="primary" size="small" :loading="runningId === pb.id" @click="run(pb)">
-            一键运行剧本
+            一键试运行
           </ElButton>
         </div>
         <div v-if="runningId === pb.id" class="ai-play-progress">

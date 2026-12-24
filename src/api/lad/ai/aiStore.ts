@@ -292,7 +292,7 @@ export function queryAiPlaybooks(): AiPlaybookItem[] {
   return AI_PLAYBOOKS.map((item) => ({ ...item, steps: item.steps.map((step) => ({ ...step })) }))
 }
 
-/** 一键演示剧本：按环节串联多个应用，上一环结论写入下一环的链路上下文。 */
+/** 一键运行测试数据集：按环节串联多个应用，上一环结论写入下一环的链路上下文。 */
 export function runAiPlaybook(playbookId: string): AiPlaybookResult | undefined {
   const playbook = getAiPlaybook(playbookId)
   if (!playbook) return undefined
@@ -305,7 +305,7 @@ export function runAiPlaybook(playbookId: string): AiPlaybookResult | undefined 
       targetId: playbook.targetId,
       eventId: playbook.eventId,
       chainContext: chainContext || undefined,
-      triggerSource: '演示剧本'
+      triggerSource: '测试数据集'
     })
     if (!result) continue
     const record = getAiInferenceById(result.inferenceId)
