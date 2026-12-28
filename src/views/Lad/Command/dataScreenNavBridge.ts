@@ -9,7 +9,8 @@ export type DataScreenNavBridgeCleanup = () => void
  */
 const NAV_LINKS = [
   { id: 'u18', path: LAD_BACKEND_HOME_PATH, role: 'button', ariaLabel: '进入控制台' },
-  { id: 'u112', path: LAD_BACKEND_HOME_PATH, role: 'link', ariaLabel: '历史事件' }
+  // 20261228-160200 导出中「历史事件」入口编号为 u95（u112 已改为设备列表图形占位）
+  { id: 'u95', path: LAD_BACKEND_HOME_PATH, role: 'link', ariaLabel: '历史事件' }
 ] as const
 
 function stopPrototypeEvent(event: Event) {
