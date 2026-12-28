@@ -1,18 +1,11 @@
 /** 档案树分类（左侧树） */
 export type DeviceArchiveCategory = 'all' | 'radar' | 'radio' | 'counter' | 'eo' | 'camera'
 
-/** 业务类别，与雷达、干扰等设备类型及档案树分类分别维护。 */
+/**
+ * 业务类别，与雷达、干扰等设备类型及档案树分类分别维护。
+ * 档案只定义本型号属于侦测类还是反制类；能力范围等单台参数在「设备信息」编辑页配置。
+ */
 export type DeviceClass = 'detection' | 'countermeasure'
-
-/** 设备类别相关的能力范围；按类别只启用对应字段，编辑页与保存链路共用。 */
-export interface DeviceArchiveRangeFields {
-  /** 侦测类设备：侦测范围，单位 m */
-  detectionRangeM?: number
-  /** 反制类设备：反制范围，单位 m */
-  countermeasureRangeM?: number
-  /** 反制类设备：反制范围张角，单位 °；360 为全向设备 */
-  countermeasureAngleDeg?: number
-}
 
 /** 列表记录 */
 export interface DeviceArchiveItem {
@@ -74,7 +67,7 @@ export interface DeviceArchiveAttachment {
   dataUrl: string
 }
 
-export interface DeviceArchiveDetail extends DeviceArchiveItem, DeviceArchiveRangeFields {
+export interface DeviceArchiveDetail extends DeviceArchiveItem {
   remark: string
   imageUrl: string | null
   /** 设备规格（说明书固定参数，不可随单台设备变更） */
@@ -94,7 +87,7 @@ export type DeviceArchiveSavePayload = Pick<
   imageUrl?: string | null
   attachments?: DeviceArchiveAttachment[]
   specifications: DeviceArchiveIndicator[]
-} & DeviceArchiveRangeFields
+}
 
 export interface DeviceArchiveEnabledPayload {
   ids: string[]

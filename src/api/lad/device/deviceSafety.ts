@@ -1,4 +1,5 @@
-import type { DeviceArchiveRangeFields, DeviceClass } from './types'
+import type { DeviceClass } from './types'
+import type { DeviceRangeFields } from '../device-info/types'
 
 export const DEVICE_CLASS_OPTIONS = [
   { label: '侦测类设备', value: 'detection' },
@@ -49,7 +50,7 @@ export function validateDeviceMaxDisposalSeconds(
   return value
 }
 
-/** 设备类别能力范围的取值边界与建议默认值（原型口径）。 */
+/** 单台设备能力范围的取值边界与建议默认值（在「设备信息」编辑页配置，原型口径）。 */
 export const DEVICE_RANGE_MIN_M = 1
 export const DEVICE_RANGE_MAX_M = 100000
 export const DEVICE_ANGLE_MIN_DEG = 1
@@ -68,7 +69,7 @@ export function isOmnidirectionalDevice(angleDeg?: number | null): boolean {
 }
 
 /** 按类别取默认能力范围，只返回该类别应有的字段。 */
-export function defaultRangeFieldsForClass(deviceClass: DeviceClass): DeviceArchiveRangeFields {
+export function defaultRangeFieldsForClass(deviceClass: DeviceClass): DeviceRangeFields {
   return deviceClass === 'detection'
     ? { detectionRangeM: DEVICE_RANGE_DEFAULTS.detectionRangeM }
     : {
@@ -98,8 +99,8 @@ function isValidAngleDeg(value: unknown): value is number {
 /** 归一化能力范围：丢弃不属于该类别的字段，非法值回落默认，保证存储与展示一致。 */
 export function normalizeDeviceRangeFields(
   deviceClass: DeviceClass,
-  fields: DeviceArchiveRangeFields = {}
-): DeviceArchiveRangeFields {
+  fields: DeviceRangeFields = {}
+): DeviceRangeFields {
   const defaults = defaultRangeFieldsForClass(deviceClass)
   if (deviceClass === 'detection') {
     return {

@@ -2,10 +2,18 @@
 import { getDeviceArchiveDetailApi, getDeviceArchiveListApi } from '@/api/lad/device'
 import type { DeviceArchiveItem } from '@/api/lad/device'
 import {
+  DEVICE_ANGLE_MAX_DEG,
+  DEVICE_ANGLE_MIN_DEG,
+  DEVICE_MAX_DISPOSAL_VALIDATION_MESSAGE,
+  DEVICE_RANGE_MAX_M,
+  DEVICE_RANGE_MIN_M,
+  defaultRangeFieldsForClass,
   deviceClassLabel,
+  isOmnidirectionalDevice,
   isValidMaxDisposalSeconds,
-  DEVICE_MAX_DISPOSAL_VALIDATION_MESSAGE
+  normalizeDeviceRangeFields
 } from '@/api/lad/device/deviceSafety'
+import type { DeviceClass } from '@/api/lad/device/types'
 import { getAreaRegionListApi } from '@/api/lad/area'
 import type { AreaRegion } from '@/api/lad/area'
 import {
@@ -83,7 +91,12 @@ const detailFallbackPath = computed(() =>
 )
 
 const linkedArchive = computed(() => currentLinkedArchive.value)
-const showDeviceSafety = computed(() => linkedArchive.value?.deviceClass === 'countermeasure')
+/** 能力范围与最大处置时长一样，由关联档案的设备类别决定本设备可见的参数。 */
+const showDetectionRange = computed(() => linkedArchive.value?.deviceClass === 'detection')
+const showCountermeasureRange = computed(
+  () => linkedArchive.value?.deviceClass === 'countermeasure'
+)
+const showDeviceSafety = computed(() => showCountermeasureRange.value)
 const archiveSelectOptions = computed(() => {
   const selectedArchiveId = form.archiveId
   return archiveOptions.value.filter((item) => item.enabled || item.id === selectedArchiveId)
@@ -121,6 +134,9 @@ const form = reactive({
   deviceName: '',
   archiveId: '',
   maxDisposalSeconds: undefined as number | undefined,
+  detectionRangeM: undefined as number | undefined,
+  countermeasureRangeM: undefined as number | undefined,
+  countermeasureAngleDeg: undefined as number | undefined,
   deployAreaId: '',
   serialNo: '',
   deviceType: '',
@@ -131,7 +147,8 @@ const form = reactive({
   remark: ''
 })
 
-const rules: FormRules = {
+/** 能力范围只在对应类别下必填，与档案类别切换后的展示保持一致。 */
+const rules = computed<FormRules>(() => ({
   maxDisposalSeconds: [
     {
       validator: (_rule, value, callback) => {
@@ -144,12 +161,23 @@ const rules: FormRules = {
       trigger: ['blur', 'change']
     }
   ],
+  ...(showDetectionRange.value
+    ? { detectionRangeM: [{ required: true, message: '请输入侦测范围', trigger: 'change' }] }
+    : {}),
+  ...(showCountermeasureRange.value
+    ? {
+        countermeasureRangeM: [{ required: true, message: '请输入反制范围', trigger: 'change' }],
+        countermeasureAngleDeg: [
+          { required: true, message: '请输入反制范围张角', trigger: 'change' }
+        ]
+      }
+    : {}),
   deviceId: [{ required: true, message: '请输入设备编号', trigger: 'blur' }],
   deviceName: [{ required: true, message: '请输入设备名称', trigger: 'blur' }],
   archiveId: [{ required: true, message: '请选择基础档案', trigger: 'change' }],
   deviceType: [{ required: true, message: '请先选择基础档案以确定设备类型', trigger: 'change' }],
   deployAreaId: [{ required: true, message: '请选择部署区域', trigger: 'change' }]
-}
+}))
 
 let extendSeq = 0
 function nextExtendId() {
@@ -217,6 +245,14 @@ function onDeployAreaChange() {
   void formRef.value?.validateField('deployAreaId')
 }
 
+/** 选择/切换基础档案时按类别给出本设备能力范围默认值（回填详情不触发）。 */
+function applyRangeDefaults(deviceClass?: DeviceClass) {
+  const defaults = deviceClass ? defaultRangeFieldsForClass(deviceClass) : {}
+  form.detectionRangeM = defaults.detectionRangeM
+  form.countermeasureRangeM = defaults.countermeasureRangeM
+  form.countermeasureAngleDeg = defaults.countermeasureAngleDeg
+}
+
 function mapArchiveDetailToLinkedArchive(
   data: Awaited<ReturnType<typeof getDeviceArchiveDetailApi>>['data']
 ) {
@@ -252,6 +288,12 @@ function applyDetail(data: DeviceInfoDetail) {
   form.archiveId = data.archiveId || ''
   form.maxDisposalSeconds =
     data.linkedArchive?.deviceClass === 'countermeasure' ? data.maxDisposalSeconds : undefined
+  const rangeFields = data.linkedArchive
+    ? normalizeDeviceRangeFields(data.linkedArchive.deviceClass, data)
+    : {}
+  form.detectionRangeM = rangeFields.detectionRangeM
+  form.countermeasureRangeM = rangeFields.countermeasureRangeM
+  form.countermeasureAngleDeg = rangeFields.countermeasureAngleDeg
   form.deployAreaId = resolveDeployAreaId(data.deployLocation)
   form.serialNo = data.serialNo
   form.deviceType = data.deviceType
@@ -294,6 +336,7 @@ function resetCreate() {
   form.deviceName = ''
   form.archiveId = ''
   form.maxDisposalSeconds = undefined
+  applyRangeDefaults()
   form.deployAreaId = ''
   form.serialNo = ''
   form.deviceType = ''
@@ -327,7 +370,14 @@ async function syncLinkedArchive(archiveId?: string) {
   currentLinkedArchive.value = null
   form.deviceType = ''
   form.maxDisposalSeconds = undefined
-  formRef.value?.clearValidate(['maxDisposalSeconds', 'deviceType'])
+  applyRangeDefaults()
+  formRef.value?.clearValidate([
+    'maxDisposalSeconds',
+    'detectionRangeM',
+    'countermeasureRangeM',
+    'countermeasureAngleDeg',
+    'deviceType'
+  ])
   if (!archiveId) {
     archiveLoading.value = false
     return
@@ -338,6 +388,7 @@ async function syncLinkedArchive(archiveId?: string) {
     if (requestSeq !== archiveRequestSeq) return
     currentLinkedArchive.value = mapArchiveDetailToLinkedArchive(res.data)
     form.deviceType = res.data.deviceType
+    applyRangeDefaults(res.data.deviceClass)
   } catch {
     if (requestSeq !== archiveRequestSeq) return
     currentLinkedArchive.value = null
@@ -448,6 +499,13 @@ async function save() {
       archiveInfo,
       archiveId: form.archiveId || undefined,
       ...(showDeviceSafety.value ? { maxDisposalSeconds: form.maxDisposalSeconds } : {}),
+      ...(showDetectionRange.value ? { detectionRangeM: form.detectionRangeM } : {}),
+      ...(showCountermeasureRange.value
+        ? {
+            countermeasureRangeM: form.countermeasureRangeM,
+            countermeasureAngleDeg: form.countermeasureAngleDeg
+          }
+        : {}),
       deviceType: form.deviceType,
       deployLocation,
       deployAddress: deployLocation,
@@ -644,6 +702,70 @@ watch(metricsTab, (tab) => {
           <ElFormItem v-if="linkedArchive" label="设备类别">
             <ElInput :model-value="deviceClassLabel(linkedArchive.deviceClass)" disabled />
           </ElFormItem>
+          <div
+            v-if="showDetectionRange || showCountermeasureRange"
+            class="device-detail-safety-block"
+          >
+            <ElFormItem
+              v-if="showDetectionRange"
+              label="侦测范围（m）"
+              prop="detectionRangeM"
+              :required="isEditable"
+            >
+              <ElInputNumber
+                v-model="form.detectionRangeM"
+                :min="DEVICE_RANGE_MIN_M"
+                :max="DEVICE_RANGE_MAX_M"
+                :precision="0"
+                :step="100"
+                :controls="false"
+                class="w-100%"
+                aria-label="侦测范围"
+              />
+            </ElFormItem>
+            <template v-if="showCountermeasureRange">
+              <ElFormItem label="反制范围（m）" prop="countermeasureRangeM" :required="isEditable">
+                <ElInputNumber
+                  v-model="form.countermeasureRangeM"
+                  :min="DEVICE_RANGE_MIN_M"
+                  :max="DEVICE_RANGE_MAX_M"
+                  :precision="0"
+                  :step="100"
+                  :controls="false"
+                  class="w-100%"
+                  aria-label="反制范围"
+                />
+              </ElFormItem>
+              <ElFormItem
+                label="反制范围张角（°）"
+                prop="countermeasureAngleDeg"
+                :required="isEditable"
+              >
+                <div class="device-detail-range-field">
+                  <ElInputNumber
+                    v-model="form.countermeasureAngleDeg"
+                    :min="DEVICE_ANGLE_MIN_DEG"
+                    :max="DEVICE_ANGLE_MAX_DEG"
+                    :precision="0"
+                    :step="5"
+                    :controls="false"
+                    class="device-detail-range-input"
+                    aria-label="反制范围张角"
+                  />
+                  <ElTag
+                    v-if="isOmnidirectionalDevice(form.countermeasureAngleDeg)"
+                    size="small"
+                    type="success"
+                    effect="light"
+                  >
+                    全向
+                  </ElTag>
+                </div>
+              </ElFormItem>
+            </template>
+            <p>仅针对本设备配置，随所选基础档案的设备类别显示。</p>
+            <p v-if="showCountermeasureRange">反制范围张角 360° 表示全向设备。</p>
+          </div>
           <div v-if="showDeviceSafety" class="device-detail-safety-block">
             <ElFormItem label="单次最大处置时长" prop="maxDisposalSeconds" :required="isEditable">
               <div v-if="isEditable" class="device-detail-safety-input">
@@ -904,6 +1026,18 @@ watch(metricsTab, (tab) => {
   align-items: center;
   gap: 8px;
   max-width: 100%;
+}
+
+.device-detail-range-field {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+}
+
+.device-detail-range-input {
+  flex: 1;
+  min-width: 0;
 }
 
 .device-detail-grid {

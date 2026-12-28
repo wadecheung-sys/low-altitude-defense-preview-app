@@ -84,7 +84,20 @@ export interface DeviceLinkedArchive {
 /** 设备级可配置项当前值（key → value） */
 export type DeviceConfigValues = Record<string, string>
 
-export interface DeviceInfoDetail extends DeviceInfoItem, DeviceInfoDeployment {
+/**
+ * 单台设备的能力范围（在「设备信息」编辑页配置）。
+ * 按关联基础档案的设备类别只启用对应字段，编辑页与保存链路共用同一套归一化口径。
+ */
+export interface DeviceRangeFields {
+  /** 侦测类设备：侦测范围，单位 m */
+  detectionRangeM?: number
+  /** 反制类设备：反制范围，单位 m */
+  countermeasureRangeM?: number
+  /** 反制类设备：反制范围张角，单位 °；360 为全向设备 */
+  countermeasureAngleDeg?: number
+}
+
+export interface DeviceInfoDetail extends DeviceInfoItem, DeviceInfoDeployment, DeviceRangeFields {
   /** 单台反制设备的时长上限，单位秒。 */
   maxDisposalSeconds?: number
   remark: string
@@ -102,7 +115,7 @@ export type {
   DeviceSelfCheckResult
 } from './deviceSelfCheck'
 
-export interface DeviceInfoSavePayload {
+export type DeviceInfoSavePayload = {
   maxDisposalSeconds?: number
   id?: string
   deviceId?: string
@@ -127,4 +140,4 @@ export interface DeviceInfoSavePayload {
   extendedFields?: DeviceExtendedField[]
   /** 设备级可配置项取值 */
   deviceConfigValues?: DeviceConfigValues
-}
+} & DeviceRangeFields

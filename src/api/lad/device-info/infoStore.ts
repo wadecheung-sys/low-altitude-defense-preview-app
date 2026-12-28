@@ -3,6 +3,9 @@ import type { DeviceSelfCheckResult } from './deviceSelfCheck'
 import { DEVICE_ARCHIVE_ID_BY_MODEL, queryDeviceArchiveDetail } from '../device/archiveStore'
 import {
   DEVICE_DEMO_MAX_DISPOSAL_SECONDS,
+  defaultDeviceClassForType,
+  defaultRangeFieldsForClass,
+  normalizeDeviceRangeFields,
   validateDeviceMaxDisposalSeconds
 } from '../device/deviceSafety'
 import { ALL_DEVICE_CAPABILITY_CATALOG } from '@/constants/deviceCatalog'
@@ -14,10 +17,11 @@ import type {
   DeviceInfoListResult,
   DeviceInfoQuery,
   DeviceInfoSavePayload,
-  DeviceLinkedArchive
+  DeviceLinkedArchive,
+  DeviceRangeFields
 } from './types'
 
-interface DeviceInfoExt extends DeviceInfoDeployment {
+interface DeviceInfoExt extends DeviceInfoDeployment, DeviceRangeFields {
   maxDisposalSeconds?: number
   remark: string
   extendedFields: DeviceExtendedField[]
@@ -132,7 +136,10 @@ function defaultExtForRow(row: DeviceInfoItem, index: number): DeviceInfoExt {
     { mapX: 72, mapY: 40, lng: 116.404, lat: 39.918 }
   ]
   const o = offsets[index % offsets.length]
+  const deviceClass =
+    resolveLinkedArchive(row.archiveId)?.deviceClass ?? defaultDeviceClassForType(row.deviceType)
   return {
+    ...defaultRangeFieldsForClass(deviceClass),
     remark: '',
     imageUrl: '',
     deployAddress: `${row.deployLocation} · 园区坐标已标绘`,
@@ -185,6 +192,7 @@ function defaultExtForRow(row: DeviceInfoItem, index: number): DeviceInfoExt {
 function mergeExt(
   body: DeviceInfoSavePayload,
   maxDisposalSeconds: number | undefined,
+  rangeFields: DeviceRangeFields,
   prev?: DeviceInfoExt
 ): DeviceInfoExt {
   const extendedFields =
@@ -196,6 +204,7 @@ function mergeExt(
     prev?.extendedFields ??
     []
   return {
+    ...rangeFields,
     ...(maxDisposalSeconds !== undefined ? { maxDisposalSeconds } : {}),
     remark: body.remark ?? prev?.remark ?? '',
     imageUrl: body.imageUrl ?? prev?.imageUrl ?? '',
@@ -512,10 +521,25 @@ export function buildDeviceInfoDetail(row: DeviceInfoItem): DeviceInfoDetail {
   }
   const ext = detailExt[row.id]!
   const linkedArchive = resolveLinkedArchive(row.archiveId)
-  const { maxDisposalSeconds, ...deployment } = ext
+  const {
+    maxDisposalSeconds,
+    detectionRangeM,
+    countermeasureRangeM,
+    countermeasureAngleDeg,
+    ...deployment
+  } = ext
+  // 能力范围只按关联档案的类别返回对应字段，避免侦测类设备带出反制参数。
+  const rangeFields: DeviceRangeFields = linkedArchive
+    ? normalizeDeviceRangeFields(linkedArchive.deviceClass, {
+        detectionRangeM,
+        countermeasureRangeM,
+        countermeasureAngleDeg
+      })
+    : {}
   return {
     ...row,
     ...deployment,
+    ...rangeFields,
     ...(linkedArchive?.deviceClass === 'countermeasure' && maxDisposalSeconds !== undefined
       ? { maxDisposalSeconds }
       : {}),
@@ -576,6 +600,13 @@ export function saveDeviceInfoRecord(body: DeviceInfoSavePayload): DeviceInfoIte
     linkedArchive.deviceClass,
     body.maxDisposalSeconds
   )
+  // 能力范围是单台设备配置：按档案类别只保存该类字段，非法值回落原型默认值。
+  const prevExt = body.id ? detailExt[body.id] : undefined
+  const rangeFields = normalizeDeviceRangeFields(linkedArchive.deviceClass, {
+    detectionRangeM: body.detectionRangeM ?? prevExt?.detectionRangeM,
+    countermeasureRangeM: body.countermeasureRangeM ?? prevExt?.countermeasureRangeM,
+    countermeasureAngleDeg: body.countermeasureAngleDeg ?? prevExt?.countermeasureAngleDeg
+  })
   const now = formatNow()
   if (body.id) {
     const idx = allList.findIndex((r) => r.id === body.id)
@@ -595,7 +626,7 @@ export function saveDeviceInfoRecord(body: DeviceInfoSavePayload): DeviceInfoIte
       updatedAt: now
     }
     allList[idx] = row
-    detailExt[row.id] = mergeExt(body, maxDisposalSeconds, detailExt[row.id])
+    detailExt[row.id] = mergeExt(body, maxDisposalSeconds, rangeFields, detailExt[row.id])
     return row
   }
   const id = nextDeviceId()
@@ -614,7 +645,7 @@ export function saveDeviceInfoRecord(body: DeviceInfoSavePayload): DeviceInfoIte
     updatedAt: now
   }
   allList.unshift(row)
-  detailExt[id] = mergeExt(body, maxDisposalSeconds)
+  detailExt[id] = mergeExt(body, maxDisposalSeconds, rangeFields)
   if (!detailExt[id].deployAddress) {
     detailExt[id].deployAddress = `${row.deployLocation} · 待补充详细地址`
   }
