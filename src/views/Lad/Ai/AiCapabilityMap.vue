@@ -201,6 +201,12 @@ function openBusinessEntry() {
   if (currentGuide.value) router.push(currentGuide.value.entryPath)
 }
 
+/** 环节卡底部业务入口可直接进入对应业务页，与卡片选中动作互不影响 */
+function openStageEntry(guide: StageGuide) {
+  selectedStage.value = guide.stage
+  router.push(guide.entryPath)
+}
+
 function openStageRecords(reviewStatus?: AiInferenceItem['reviewStatus']) {
   router.push({
     path: '/lad/ai/inferences',
@@ -341,7 +347,14 @@ onMounted(loadData)
                       >{{ availableForStage(guide.stage) }} /
                       {{ appsForStage(guide.stage).length }} 项可调用</span
                     >
-                    <span>{{ guide.entryLabel }}</span>
+                    <ElLink
+                      type="primary"
+                      :underline="false"
+                      class="ai-stage-card__entry"
+                      @click.stop="openStageEntry(guide)"
+                    >
+                      {{ guide.entryLabel }}
+                    </ElLink>
                   </div>
                 </ElCard>
               </ElCol>
@@ -631,6 +644,10 @@ onMounted(loadData)
     justify-content: space-between;
     gap: 8px;
     white-space: nowrap;
+  }
+
+  &__entry {
+    font-size: 12px;
   }
 
   &__desc {

@@ -184,10 +184,11 @@ async function start() {
   activeStep.value = AI_RUN_STEP_TITLES.length
   running.value = false
   if (result.value) {
-    ElMessage.success('试运行完成，结论已写入研判记录')
-    if (result.value.duplicated) {
-      ElMessage.warning('同目标同应用已存在待复核记录，本次为重复研判，请先完成人工复核')
-    }
+    ElMessage.success(
+      result.value.duplicated
+        ? '试运行完成（重复研判）：结论已写入研判记录，建议先完成人工复核'
+        : '试运行完成，结论已写入研判记录'
+    )
     emit('success')
   } else {
     ElMessage.warning(
@@ -307,8 +308,17 @@ function reset() {
     </div>
 
     <template v-if="result">
-      <ElAlert type="success" :closable="false" show-icon title="研判完成" class="ai-run-result">
+      <ElAlert
+        :type="result.duplicated ? 'warning' : 'success'"
+        :closable="false"
+        show-icon
+        :title="result.duplicated ? '研判完成 · 重复研判' : '研判完成'"
+        class="ai-run-result"
+      >
         <p class="ai-run-result__conclusion">{{ result.conclusion }}</p>
+        <p v-if="result.duplicated" class="ai-run-result__duplicated">
+          同目标同应用已存在待复核记录，本次为重复研判；建议先完成人工复核，避免堆积重复结论。
+        </p>
       </ElAlert>
 
       <ElDescriptions :column="2" border size="small" class="ai-run-result__desc">
@@ -380,6 +390,12 @@ function reset() {
     margin: 0;
     font-size: 13px;
     line-height: 1.6;
+  }
+
+  &__duplicated {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
   }
 
   &__desc {

@@ -9,6 +9,7 @@ import {
   ElProgress,
   ElTag
 } from 'element-plus'
+import { formatTime } from '@/utils'
 import { getAiInferenceListApi } from '@/api/lad/ai'
 import type { AiEvidenceItem, AiInferenceItem } from '@/api/lad/ai'
 import AiInferenceRunDialog from '../../Ai/components/AiInferenceRunDialog.vue'
@@ -71,7 +72,8 @@ const fallback = computed(() => {
     conclusion: `智能研判结论：${level}；目标型号推断为 ${model}，多源观测特征一致，判级依据完整可追溯`,
     confidence: level === '超高危' || level === '高危' ? 95.4 : 91.6,
     modelName: '威胁等级评估模型 V3.0.2',
-    inferredAt: props.discoveredAt || '2026-12-23 09:40:36',
+    // 实时生成的结论显示面板打开时的当前时间，不能借用事件发现时间（会误读成历史记录）
+    inferredAt: formatTime(new Date(), 'yyyy-MM-dd HH:mm:ss'),
     evidence: [
       { label: '目标属性', value: `${model} · ${props.targetId || '--'}`, source: '目标航迹' },
       { label: '数据来源', value: props.dataSource || '多源融合', source: '数据契约' },
