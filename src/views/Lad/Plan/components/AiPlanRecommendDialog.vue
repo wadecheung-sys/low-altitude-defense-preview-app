@@ -40,7 +40,6 @@ const visible = computed({
 
 const recommends = ref<RecommendItem[]>([])
 const selectedId = ref('')
-const inferenceId = ref('')
 const confirming = ref(false)
 /** 「处置预案智能推荐」应用或其关联模型不可调用时的原因；不可用则不写记录、不允许确认 */
 const blockedReason = ref('')
@@ -77,10 +76,8 @@ async function loadRecommends() {
     device: countermeasureActionLabel(plan.deviceFunction || plan.deviceGroupName || '联动设备组')
   }))
   selectedId.value = recommends.value[0]?.id || ''
-  inferenceId.value = ''
   blockedReason.value = ''
   await checkAvailability()
-  if (!blockedReason.value) await createInference()
 }
 
 /** 推荐能力不可调用（应用停用 / 模型未发布）时明确提示，不能伪装成「推荐完成」 */
@@ -102,32 +99,34 @@ async function checkAvailability() {
   blockedReason.value = ''
 }
 
-/** 推荐本身就是一次智能推理：落一条待复核研判记录，供人工确认或驳回后回流 */
-async function createInference() {
-  const res = await runAiInferenceApi({
-    appId: 'ai-app-06',
-    scenarioId: scenarioId.value,
-    targetId: props.targetId,
-    eventId: props.eventId
-  })
-  inferenceId.value = res.data?.inferenceId || ''
-}
-
+/**
+ * 确认采用才执行推荐推理并落研判记录（随即标记「已确认」回流）；
+ * 打开弹窗 / 取消都不留记录，避免复核队列被未采纳的推荐堆占。
+ */
 async function confirm() {
   const item = recommends.value.find((row) => row.id === selectedId.value)
   if (!item || confirming.value) return
   confirming.value = true
   try {
-    if (inferenceId.value) {
+    const runRes = await runAiInferenceApi({
+      appId: 'ai-app-06',
+      scenarioId: scenarioId.value,
+      targetId: props.targetId,
+      eventId: props.eventId
+    })
+    const newInferenceId = runRes.data?.inferenceId || ''
+    if (newInferenceId) {
       await reviewAiInferenceApi({
-        id: inferenceId.value,
+        id: newInferenceId,
         action: '已确认',
         reviewer: '值班指挥员',
         feedbackTag: '结论正确',
         reviewOpinion: `人工确认采用预案：${item.planName}`
       })
     }
-    ElMessage.success(`已确认采用「${item.planName}」，复核结果已回流研判记录`)
+    ElMessage.success(
+      `已确认采用「${item.planName}」，研判记录${newInferenceId ? ` ${newInferenceId} ` : ' '}已确认并回流`
+    )
     visible.value = false
   } finally {
     confirming.value = false
@@ -154,7 +153,7 @@ onMounted(() => {
       <template v-if="blockedReason">{{ blockedReason }}。</template>
       <template v-else>
         已结合态势、区域、设备可用性与历史处置效果完成匹配，推荐结果需人工确认后生效。
-        <span v-if="inferenceId">已写入研判记录 {{ inferenceId }}，当前待人工复核。</span>
+        确认采用后写入研判记录并自动标记「已确认」；取消则不产生记录。
       </template>
     </ElAlert>
 

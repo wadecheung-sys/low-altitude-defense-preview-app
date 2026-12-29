@@ -35,6 +35,7 @@ import type { AiModelChangeInput } from '@/api/lad/ai/types'
 import { AI_SEARCH_COL, UI, aiModelStageOptions, modelStageTagType } from './aiConstants'
 import { allOption } from '../shared/ladOptionConstants'
 import AiModelChangeDialog from './components/AiModelChangeDialog.vue'
+import AiModelEditDialog from './components/AiModelEditDialog.vue'
 
 defineOptions({ name: 'LadAiModelList' })
 
@@ -53,6 +54,8 @@ const drawerVisible = ref(false)
 const activeModel = ref<AiModelItem | null>(null)
 const checkVisible = ref(false)
 const changeVisible = ref(false)
+const editVisible = ref(false)
+const editModel = ref<AiModelItem | null>(null)
 const allModels = ref<AiModelItem[]>([])
 const apps = ref<AiAppItem[]>([])
 const playbooks = ref<AiPlaybookItem[]>([])
@@ -118,6 +121,19 @@ const openChange = (row: AiModelItem, action?: AiModelChangeInput['action'], rea
   changePresetReason.value = reason || ''
   changeVisible.value = true
 }
+
+/** 新增 / 编辑共用入口：null 表示新增资产，否则编辑该行配置参数与评测基准 */
+const openEdit = (row: AiModelItem | null) => {
+  editModel.value = row
+  editVisible.value = true
+}
+
+/** 模型类型选项：来自现有资产并预留对话模型，支持下拉新建类型 */
+const modelTypeOptions = computed(() => {
+  const types = new Set(allModels.value.map((item) => item.modelType))
+  types.add('对话模型')
+  return [...types]
+})
 
 const checkTarget = computed(
   () => allModels.value.find((item) => item.id === checkModelId.value) || null
@@ -265,6 +281,27 @@ const iterationHint = computed(() => {
   return '近期反馈平稳，可维持当前已发布版本；如需迭代仍可登记新版本。'
 })
 
+/**
+ * 运行指标层：调用量、置信度等只在运行后由研判记录呈现，只读。
+ * 与「配置参数（人工维护）」「评测基准（离线评测登记）」严格分层，不在资产上手工编辑。
+ */
+const modelRuntime = computed(() => {
+  const model = activeModel.value
+  if (!model) return { invokeTotal: 0, inferenceCount: 0, avgConfidence: 0 }
+  const rows = inferences.value.filter((item) => item.modelName === model.modelName)
+  const valid = rows.filter((item) => item.reviewStatus !== '已驳回')
+  const invokeTotal = apps.value
+    .filter((item) => item.modelId === model.id)
+    .reduce((sum, item) => sum + item.invokeCount, 0)
+  return {
+    invokeTotal,
+    inferenceCount: rows.length,
+    avgConfidence: valid.length
+      ? Number((valid.reduce((sum, item) => sum + item.confidence, 0) / valid.length).toFixed(1))
+      : 0
+  }
+})
+
 const iterationReason = computed(() => {
   const fb = modelFeedback.value
   return `依据人工复核反馈迭代：负面反馈 ${fb.negatives} 条，采纳率 ${fb.adoptionRate}%，补充样本后重新评测发布`
@@ -383,7 +420,7 @@ const crudSchemas = reactive<CrudSchema[]>([
     label: '操作',
     search: { hidden: true },
     table: {
-      width: 180,
+      width: 250,
       fixed: 'right',
       slots: {
         default: ({ row }: { row: AiModelItem }) => (
@@ -393,6 +430,9 @@ const crudSchemas = reactive<CrudSchema[]>([
             </BaseButton>
             <BaseButton class="ml-8px" onClick={() => openCheck(row)}>
               {UI.modelValidate}
+            </BaseButton>
+            <BaseButton class="ml-8px" onClick={() => openEdit(row)}>
+              编辑
             </BaseButton>
             <BaseButton type="primary" class="ml-8px" onClick={() => openChange(row)}>
               维护
@@ -421,10 +461,12 @@ onActivated(() => {
   <ContentWrap>
     <Search :schema="allSchemas.searchSchema" @search="setSearchParams" @reset="setSearchParams" />
     <div class="mb-10px">
-      <BaseButton @click="loadAll">{{ UI.refresh }}</BaseButton>
+      <BaseButton type="primary" @click="openEdit(null)">新增模型</BaseButton>
+      <BaseButton class="ml-8px" @click="loadAll">{{ UI.refresh }}</BaseButton>
       <span class="ai-model-tip">
-        本页登记版本、评测基准与生命周期阶段；应用启停不改变资产状态，只有「已发布」版本可被应用调用。
-        版本与状态维护、模型校验均从对应模型行的「维护」「校验」进入，对象为该行资产。
+        模型数据分三层：配置参数（人工维护的静态登记）→ 评测基准（离线评测登记，含准确率 / 召回率 /
+        耗时）→ 运行指标（置信度、调用量等运行后由研判记录呈现，只读）。
+        版本与生命周期走行内「维护」，配置与基准走行内「编辑」，变更全部留痕。
       </span>
     </div>
     <Table
@@ -457,40 +499,95 @@ onActivated(() => {
             activeModel.owner || '未指定'
           }}</ElDescriptionsItem>
           <ElDescriptionsItem label="更新时间">{{ activeModel.updatedAt }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="评测基准">{{
-            activeModel.evalDatasetRef || '尚未绑定测试数据集'
-          }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="准确率（评测基准）"
-            >{{ activeModel.accuracy.toFixed(1) }}%</ElDescriptionsItem
-          >
-          <ElDescriptionsItem label="召回率（评测基准）"
-            >{{ activeModel.recall.toFixed(1) }}%</ElDescriptionsItem
-          >
-          <ElDescriptionsItem label="平均推理耗时"
-            >{{ activeModel.latencyMs }} ms</ElDescriptionsItem
-          >
-          <ElDescriptionsItem label="关联应用"
-            >{{ activeModel.relatedAppIds.length }} 个</ElDescriptionsItem
-          >
-          <ElDescriptionsItem label="输入契约">{{ activeModel.inputContract }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="输出契约">{{ activeModel.outputContract }}</ElDescriptionsItem>
           <ElDescriptionsItem label="模型说明">{{ activeModel.description }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="复核反馈">
-            共 {{ modelFeedback.total }} 条研判 · 已复核 {{ modelFeedback.reviewed }} 条 · 采纳率
-            {{ modelFeedback.reviewed ? `${modelFeedback.adoptionRate}%` : '—' }}
-          </ElDescriptionsItem>
-          <ElDescriptionsItem v-if="Object.keys(modelFeedback.tags).length" label="反馈标签">
-            <ElTag
-              v-for="(count, tag) in modelFeedback.tags"
-              :key="tag"
-              size="small"
-              effect="light"
-              class="mr-6px"
-            >
-              {{ tag }} {{ count }}
-            </ElTag>
-          </ElDescriptionsItem>
         </ElDescriptions>
+
+        <div class="ai-model-block">
+          <div class="ai-model-block__title">
+            接入配置 · 配置参数
+            <span class="ai-model-block__note">人工维护的静态登记，演示用，不真实发起调用</span>
+          </div>
+          <ElDescriptions :column="1" border size="small">
+            <ElDescriptionsItem label="供应商">{{
+              activeModel.provider || '未登记'
+            }}</ElDescriptionsItem>
+            <ElDescriptionsItem label="接入方式">{{
+              activeModel.accessMode || '未登记'
+            }}</ElDescriptionsItem>
+            <ElDescriptionsItem label="接入链接">{{
+              activeModel.accessUrl || '未登记'
+            }}</ElDescriptionsItem>
+            <ElDescriptionsItem label="认证密钥">{{
+              activeModel.apiKey || '未登记'
+            }}</ElDescriptionsItem>
+            <ElDescriptionsItem label="最大 Token 数量">{{
+              activeModel.maxTokens ?? '—'
+            }}</ElDescriptionsItem>
+          </ElDescriptions>
+        </div>
+
+        <div class="ai-model-block">
+          <div class="ai-model-block__title">
+            评测基准
+            <span class="ai-model-block__note">离线评测登记，行内「编辑」维护</span>
+          </div>
+          <ElDescriptions :column="1" border size="small">
+            <ElDescriptionsItem label="评测基准">{{
+              activeModel.evalDatasetRef || '尚未绑定测试数据集'
+            }}</ElDescriptionsItem>
+            <ElDescriptionsItem label="准确率（评测基准）"
+              >{{ activeModel.accuracy.toFixed(1) }}%</ElDescriptionsItem
+            >
+            <ElDescriptionsItem label="召回率（评测基准）"
+              >{{ activeModel.recall.toFixed(1) }}%</ElDescriptionsItem
+            >
+            <ElDescriptionsItem label="平均推理耗时"
+              >{{ activeModel.latencyMs }} ms</ElDescriptionsItem
+            >
+            <ElDescriptionsItem label="输入契约">{{
+              activeModel.inputContract
+            }}</ElDescriptionsItem>
+            <ElDescriptionsItem label="输出契约">{{
+              activeModel.outputContract
+            }}</ElDescriptionsItem>
+          </ElDescriptions>
+        </div>
+
+        <div class="ai-model-block">
+          <div class="ai-model-block__title">
+            运行指标
+            <span class="ai-model-block__note">运行后由研判记录呈现，只读，不在资产上编辑</span>
+          </div>
+          <ElDescriptions :column="1" border size="small">
+            <ElDescriptionsItem label="累计调用量">{{
+              modelRuntime.invokeTotal
+            }}</ElDescriptionsItem>
+            <ElDescriptionsItem label="研判记录">{{
+              modelRuntime.inferenceCount
+            }}</ElDescriptionsItem>
+            <ElDescriptionsItem label="平均置信度">{{
+              modelRuntime.inferenceCount ? `${modelRuntime.avgConfidence}%` : '暂无运行样本'
+            }}</ElDescriptionsItem>
+            <ElDescriptionsItem label="关联应用"
+              >{{ activeModel.relatedAppIds.length }} 个</ElDescriptionsItem
+            >
+            <ElDescriptionsItem label="复核反馈">
+              已复核 {{ modelFeedback.reviewed }} 条 · 采纳率
+              {{ modelFeedback.reviewed ? `${modelFeedback.adoptionRate}%` : '—' }}
+            </ElDescriptionsItem>
+            <ElDescriptionsItem v-if="Object.keys(modelFeedback.tags).length" label="反馈标签">
+              <ElTag
+                v-for="(count, tag) in modelFeedback.tags"
+                :key="tag"
+                size="small"
+                effect="light"
+                class="mr-6px"
+              >
+                {{ tag }} {{ count }}
+              </ElTag>
+            </ElDescriptionsItem>
+          </ElDescriptions>
+        </div>
 
         <div class="ai-model-block">
           <div class="ai-model-block__title">反馈回流 · 迭代建议</div>
@@ -619,6 +716,15 @@ onActivated(() => {
       :preset-reason="changePresetReason"
       @success="loadAll"
     />
+
+    <AiModelEditDialog
+      v-if="editVisible"
+      v-model="editVisible"
+      :model="editModel"
+      :playbooks="playbooks"
+      :model-types="modelTypeOptions"
+      @success="loadAll"
+    />
   </ContentWrap>
 </template>
 
@@ -643,10 +749,19 @@ onActivated(() => {
   border-top: 1px dashed var(--el-border-color-lighter);
 
   &__title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
     margin-bottom: 8px;
     color: var(--el-text-color-primary);
     font-size: 13px;
     font-weight: 500;
+  }
+
+  &__note {
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    font-weight: 400;
   }
 
   &__empty {

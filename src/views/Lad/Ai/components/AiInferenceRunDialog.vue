@@ -62,10 +62,19 @@ const activeStep = ref(0)
 const result = ref<AiRunResult | null>(null)
 const stepHint = ref('')
 const scenarioOptions = ref<{ label: string; value: string }[]>([])
+
+/** 默认目标 / 事件 ID 按当天日期生成，避免跨天演示时弹窗带出旧日期的 ID */
+const pad2 = (n: number) => String(n).padStart(2, '0')
+function defaultIds() {
+  const d = new Date()
+  const day = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`
+  return { targetId: `UAV-${day}-0031`, eventId: `EVT-${day}-0031` }
+}
+
 const form = reactive({
   appId: '',
-  targetId: 'UAV-20261223-0031',
-  eventId: 'EVT-20261223-0031',
+  targetId: defaultIds().targetId,
+  eventId: defaultIds().eventId,
   scenarioId: '',
   scenario: ''
 })
@@ -133,8 +142,8 @@ async function loadContexts() {
   apps.value = appRes.data.list
   modelStages.value = stageRes.data
   form.appId = props.appId || runnableApps.value[0]?.id || ''
-  form.targetId = props.targetId?.trim() || 'UAV-20261223-0031'
-  form.eventId = props.eventId?.trim() || 'EVT-20261223-0031'
+  form.targetId = props.targetId?.trim() || defaultIds().targetId
+  form.eventId = props.eventId?.trim() || defaultIds().eventId
   resetScenario()
 }
 

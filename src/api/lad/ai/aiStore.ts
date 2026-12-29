@@ -12,6 +12,7 @@ import type {
   AiModelChangeInput,
   AiModelChangeItem,
   AiModelItem,
+  AiModelSaveInput,
   AiOverview,
   AiPlaybookItem,
   AiPlaybookResult,
@@ -71,6 +72,7 @@ const inferences: AiInferenceItem[] = AI_INFERENCE_SEED.map((item) => ({
 let inferenceSeq = inferences.length
 let sessionInferenceCount = 0
 let modelChangeSeq = 0
+let modelSeq = models.length
 /** 模型资产变更台账：版本发布与阶段流转都要留痕，状态不能只是颜色不同的标签 */
 const modelChanges: AiModelChangeItem[] = []
 const SEED_DAY_COUNT = inferences.filter((item) =>
@@ -82,6 +84,7 @@ interface AiSessionSnapshot {
   inferenceSeq: number
   sessionInferenceCount: number
   modelChangeSeq: number
+  modelSeq?: number
   apps: AiAppItem[]
   inferences: AiInferenceItem[]
   models: AiModelItem[]
@@ -106,6 +109,7 @@ function restoreSession() {
     inferenceSeq = snapshot.inferenceSeq
     sessionInferenceCount = snapshot.sessionInferenceCount
     modelChangeSeq = snapshot.modelChangeSeq ?? 0
+    modelSeq = snapshot.modelSeq ?? models.length
   } catch {
     /* 快照损坏时忽略，回退到种子数据 */
   }
@@ -119,6 +123,7 @@ function persistSession() {
       inferenceSeq,
       sessionInferenceCount,
       modelChangeSeq,
+      modelSeq,
       apps,
       inferences,
       models,
@@ -278,6 +283,101 @@ export function queryAiModelChanges(modelId?: string): AiModelChangeItem[] {
   return modelChanges
     .filter((item) => !modelId || item.modelId === modelId)
     .map((item) => ({ ...item }))
+}
+
+/** 认证密钥只脱敏存储：演示登记用，不用于任何真实调用；已脱敏的值原样保留 */
+function maskApiKey(raw?: string): string | undefined {
+  const text = raw?.trim()
+  if (!text) return undefined
+  if (text.includes('****')) return text
+  return text.length > 8 ? `${text.slice(0, 4)}****${text.slice(-4)}` : '****'
+}
+
+/**
+ * 新增 / 编辑模型资产：配置参数、评测基准与契约由人工维护。
+ * 新增资产默认「待验证」、不绑定应用；版本与生命周期仍走「维护」动作，编辑不改动。
+ */
+export function saveAiModel(input: AiModelSaveInput): AiModelItem | undefined {
+  const operator = input.operator?.trim() || '算法管理员'
+  const apiKey = maskApiKey(input.apiKey)
+  if (input.id) {
+    const model = models.find((item) => item.id === input.id)
+    if (!model) return undefined
+    if (input.modelName.trim()) model.modelName = input.modelName.trim()
+    if (input.modelType.trim()) model.modelType = input.modelType.trim()
+    model.provider = input.provider?.trim() || undefined
+    model.accessMode = input.accessMode?.trim() || undefined
+    model.accessUrl = input.accessUrl?.trim() || undefined
+    if (apiKey) model.apiKey = apiKey
+    model.maxTokens = input.maxTokens
+    model.owner = input.owner?.trim() || undefined
+    if (input.inputContract.trim()) model.inputContract = input.inputContract.trim()
+    if (input.outputContract.trim()) model.outputContract = input.outputContract.trim()
+    if (input.accuracy !== undefined) model.accuracy = Number(input.accuracy)
+    if (input.recall !== undefined) model.recall = Number(input.recall)
+    if (input.latencyMs !== undefined) model.latencyMs = Number(input.latencyMs)
+    model.evalDatasetRef = input.evalDatasetRef || undefined
+    if (input.description.trim()) model.description = input.description.trim()
+    model.updatedAt = nowText()
+    modelChangeSeq += 1
+    modelChanges.unshift({
+      id: `ai-mc-${String(modelChangeSeq).padStart(4, '0')}`,
+      modelId: model.id,
+      modelName: model.modelName,
+      action: '配置更新',
+      fromVersion: model.version,
+      toVersion: model.version,
+      fromStage: model.status,
+      toStage: model.status,
+      operator,
+      changedAt: nowText(),
+      reason: input.reason?.trim() || '更新配置参数与评测基准登记',
+      affectedAppCount: 0
+    })
+    persistSession()
+    return model
+  }
+  modelSeq += 1
+  const model: AiModelItem = {
+    id: `ai-model-${String(modelSeq).padStart(2, '0')}`,
+    modelCode: `MDL-NEW-${String(modelSeq).padStart(3, '0')}`,
+    modelName: input.modelName.trim(),
+    modelType: input.modelType.trim() || '对话模型',
+    version: input.version?.trim() || 'V1.0.0',
+    inputContract: input.inputContract.trim(),
+    outputContract: input.outputContract.trim(),
+    accuracy: Number(input.accuracy ?? 0),
+    recall: Number(input.recall ?? 0),
+    latencyMs: Number(input.latencyMs ?? 0),
+    relatedAppIds: [],
+    status: '待验证',
+    evalDatasetRef: input.evalDatasetRef || undefined,
+    owner: input.owner?.trim() || undefined,
+    updatedAt: nowText(),
+    description: input.description.trim(),
+    provider: input.provider?.trim() || undefined,
+    accessMode: input.accessMode?.trim() || undefined,
+    accessUrl: input.accessUrl?.trim() || undefined,
+    apiKey,
+    maxTokens: input.maxTokens
+  }
+  models.push(model)
+  modelChangeSeq += 1
+  modelChanges.unshift({
+    id: `ai-mc-${String(modelChangeSeq).padStart(4, '0')}`,
+    modelId: model.id,
+    modelName: model.modelName,
+    action: '资产登记',
+    toVersion: model.version,
+    toStage: '待验证',
+    operator,
+    changedAt: nowText(),
+    reason: input.reason?.trim() || '登记新模型资产，待完成评测基准校验后发布',
+    datasetRef: model.evalDatasetRef,
+    affectedAppCount: 0
+  })
+  persistSession()
+  return model
 }
 
 export function getAiOverview(): AiOverview {

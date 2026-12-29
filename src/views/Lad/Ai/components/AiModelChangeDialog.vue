@@ -100,7 +100,9 @@ watch(
     operator.value = '算法管理员'
     reason.value = props.presetReason || ''
     datasetRef.value = props.model?.evalDatasetRef || ''
-  }
+  },
+  // 父组件同帧设置 model 与 visible，组件挂载时 modelValue 已为 true，必须 immediate 才能应用 initialAction / presetReason
+  { immediate: true }
 )
 
 watch(action, (value) => {

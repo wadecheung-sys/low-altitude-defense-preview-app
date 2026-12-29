@@ -26,12 +26,16 @@ export type AiRunStatus = (typeof AI_RUN_STATUSES)[number]
 export const AI_MODEL_STAGES = ['待验证', '已发布', '已下线'] as const
 export type AiModelStage = (typeof AI_MODEL_STAGES)[number]
 
+/** 模型接入方式（配置参数 · 演示态登记，不真实发起调用） */
+export const AI_MODEL_ACCESS_MODES = ['OpenAPI', 'SDK', '本地部署', '边缘推理'] as const
+export type AiModelAccessMode = (typeof AI_MODEL_ACCESS_MODES)[number]
+
 /** 模型资产变更记录：版本发布与阶段流转都需留下操作者、时间与原因 */
 export interface AiModelChangeItem {
   id: string
   modelId: string
   modelName: string
-  action: '版本发布' | '阶段变更' | '待验证登记'
+  action: '版本发布' | '阶段变更' | '待验证登记' | '配置更新' | '资产登记'
   fromVersion?: string
   toVersion: string
   fromStage?: AiModelStage
@@ -112,6 +116,46 @@ export interface AiModelItem {
   owner?: string
   updatedAt: string
   description: string
+  /** 配置参数 · 供应商（人工维护，演示登记） */
+  provider?: string
+  /** 配置参数 · 接入方式（OpenAPI / SDK / 本地部署 / 边缘推理） */
+  accessMode?: string
+  /** 配置参数 · 接入链接（演示登记，不真实发起调用） */
+  accessUrl?: string
+  /** 配置参数 · 认证密钥（仅脱敏存储，不用于真实调用） */
+  apiKey?: string
+  /** 配置参数 · 最大 Token 数量（对话类模型） */
+  maxTokens?: number
+}
+
+/**
+ * 模型资产新增 / 编辑的输入：配置参数、评测基准与契约由人工维护。
+ * 注意分层——准确率/召回率/耗时是「评测基准」（离线评测登记）；
+ * 置信度、调用量等「运行指标」只在运行后由研判记录呈现，不在资产上手工编辑。
+ */
+export interface AiModelSaveInput {
+  /** 传入 id 表示编辑既有资产；不传表示新增 */
+  id?: string
+  modelName: string
+  modelType: string
+  /** 新增时的初始版本号；编辑时版本由「维护」动作管理，不在此修改 */
+  version?: string
+  provider?: string
+  accessMode?: string
+  accessUrl?: string
+  /** 编辑时留空表示保持原密钥 */
+  apiKey?: string
+  maxTokens?: number
+  owner?: string
+  inputContract: string
+  outputContract: string
+  accuracy?: number
+  recall?: number
+  latencyMs?: number
+  evalDatasetRef?: string
+  description: string
+  operator?: string
+  reason?: string
 }
 
 export interface AiInferenceItem {

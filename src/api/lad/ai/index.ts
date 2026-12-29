@@ -15,6 +15,7 @@ import {
   reviewAiInference,
   runAiInference,
   runAiPlaybook,
+  saveAiModel,
   toggleAiApp
 } from './aiStore'
 import type {
@@ -24,6 +25,7 @@ import type {
   AiModelChangeInput,
   AiModelChangeItem,
   AiModelItem,
+  AiModelSaveInput,
   AiOverview,
   AiPlaybookItem,
   AiPlaybookResult,
@@ -87,6 +89,13 @@ export function changeAiModelApi(
   data: AiModelChangeInput
 ): Promise<IResponse<AiModelChangeItem | undefined>> {
   return local(changeAiModel(data))
+}
+
+/** 新增 / 编辑模型资产：配置参数与评测基准的人工维护入口，新资产默认「待验证」 */
+export function saveAiModelApi(
+  data: AiModelSaveInput
+): Promise<IResponse<AiModelItem | undefined>> {
+  return local(saveAiModel(data))
 }
 
 export function getAiModelChangeListApi(params: {
@@ -168,6 +177,7 @@ export type {
 export {
   AI_CAPABILITY_CATEGORIES,
   AI_FEEDBACK_TAGS,
+  AI_MODEL_ACCESS_MODES,
   AI_MODEL_STAGES,
   AI_STAGES,
   AI_TRIGGER_MODES,
@@ -175,6 +185,8 @@ export {
 } from './types'
 export type {
   AiFeedbackTag,
+  AiModelAccessMode,
+  AiModelSaveInput,
   AiModelStage,
   AiRoadmapItem,
   AiTriggerMode,
