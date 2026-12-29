@@ -168,7 +168,15 @@ async function submit() {
 
       <div v-if="isRelease" class="ai-mc-field">
         <label>目标版本号</label>
-        <ElInput v-model="version" clearable :placeholder="`建议 ${suggestedVersion}`" />
+        <ElInput
+          v-model="version"
+          clearable
+          :placeholder="
+            action === '回退版本'
+              ? '填写回退目标版本，如 V2.2.0；留空恢复原版本号'
+              : `建议 ${suggestedVersion}`
+          "
+        />
       </div>
 
       <div class="ai-mc-field">

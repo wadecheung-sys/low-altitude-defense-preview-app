@@ -494,7 +494,7 @@ export const AI_INFERENCE_SEED: AiInferenceItem[] = [
     appId: 'ai-app-03',
     appName: '威胁等级智能评估',
     modelName: '威胁等级评估模型',
-    inputSummary: '目标属性 + 外围监测区 + 名单类型（黑名単）+ 单机',
+    inputSummary: '目标属性 + 外围监测区 + 名单类型（黑名单）+ 单机',
     conclusion: '智能研判结论：超高危；黑名单命中且接近识别处置区',
     confidence: 96.6,
     latencyMs: 71,

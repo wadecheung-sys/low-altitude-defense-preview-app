@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onActivated, onDeactivated, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { EChartsOption } from 'echarts'
 import { ElButton, ElCard, ElCol, ElDivider, ElLink, ElRow, ElSkeleton, ElTag } from 'element-plus'
@@ -237,7 +237,18 @@ async function loadData() {
   loading.value = false
 }
 
+/**
+ * 本页被 keep-alive 缓存（路由未设 noCache）：在应用目录启停应用、在模型资产维护版本后
+ * 经菜单返回时不会重新挂载，必须靠 onActivated 重新拉取，避免「模型已下线但总览仍旧」的状态不同步。
+ */
+const wasDeactivated = ref(false)
 onMounted(loadData)
+onDeactivated(() => {
+  wasDeactivated.value = true
+})
+onActivated(() => {
+  if (wasDeactivated.value) loadData()
+})
 </script>
 
 <template>

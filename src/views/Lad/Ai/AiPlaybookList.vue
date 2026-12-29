@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onActivated, onDeactivated, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElAlert, ElButton, ElMessage, ElProgress, ElTag } from 'element-plus'
 import { ContentWrap } from '@/components/ContentWrap'
@@ -43,13 +43,23 @@ async function run(playbook: AiPlaybookItem) {
   ElMessage.success(`「${playbook.name}」已完成，写入 ${data?.steps.length ?? 0} 条研判记录`)
 }
 
-onMounted(async () => {
+async function loadData() {
   const [pbRes, appRes] = await Promise.all([
     getAiPlaybookListApi(),
     getAiAppListApi({ pageIndex: 1, pageSize: 100 })
   ])
   playbooks.value = pbRes.data
   apps.value = appRes.data.list
+}
+
+/** keep-alive 缓存页跨页返回时刷新应用列表，进度条上的应用名与启停状态保持一致 */
+const wasDeactivated = ref(false)
+onMounted(loadData)
+onDeactivated(() => {
+  wasDeactivated.value = true
+})
+onActivated(() => {
+  if (wasDeactivated.value) loadData()
 })
 </script>
 

@@ -3,7 +3,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { ElAlert, ElButton, ElDialog, ElMessage, ElProgress, ElTag } from 'element-plus'
 import { getPlanListApi } from '@/api/lad/plan'
 import type { PlanStrategy } from '@/api/lad/plan/types'
-import { runAiInferenceApi, reviewAiInferenceApi } from '@/api/lad/ai'
+import {
+  getAiAppListApi,
+  getAiModelStageMapApi,
+  runAiInferenceApi,
+  reviewAiInferenceApi
+} from '@/api/lad/ai'
 import { countermeasureActionLabel } from '../planDeviceConstants'
 
 interface RecommendItem {
@@ -37,6 +42,8 @@ const recommends = ref<RecommendItem[]>([])
 const selectedId = ref('')
 const inferenceId = ref('')
 const confirming = ref(false)
+/** 「处置预案智能推荐」应用或其关联模型不可调用时的原因；不可用则不写记录、不允许确认 */
+const blockedReason = ref('')
 
 /** 研判上下文：可由入口传入；未关联具体事件时使用默认演示上下文并在界面注明 */
 const context = computed(() => ({
@@ -45,10 +52,9 @@ const context = computed(() => ({
   weather: props.weather || '晴'
 }))
 const isDefaultContext = computed(() => !props.targetId && !props.eventId)
+/** 场景与展示上下文保持一致：中危走小雨气象样本，其余按高危处置样本 */
 const scenarioId = computed(() =>
-  context.value.threatLevel === '高危' && context.value.weather === '晴'
-    ? 'plan-drive'
-    : 'plan-rain'
+  context.value.threatLevel === '中危' ? 'plan-rain' : 'plan-drive'
 )
 
 const REASONS = [
@@ -71,7 +77,29 @@ async function loadRecommends() {
     device: countermeasureActionLabel(plan.deviceFunction || plan.deviceGroupName || '联动设备组')
   }))
   selectedId.value = recommends.value[0]?.id || ''
-  await createInference()
+  inferenceId.value = ''
+  blockedReason.value = ''
+  await checkAvailability()
+  if (!blockedReason.value) await createInference()
+}
+
+/** 推荐能力不可调用（应用停用 / 模型未发布）时明确提示，不能伪装成「推荐完成」 */
+async function checkAvailability() {
+  const [appRes, stageRes] = await Promise.all([
+    getAiAppListApi({ pageIndex: 1, pageSize: 100 }),
+    getAiModelStageMapApi()
+  ])
+  const app = appRes.data.list.find((item) => item.id === 'ai-app-06')
+  if (!app || app.status !== '运行中') {
+    blockedReason.value = '「处置预案智能推荐」应用已停用，请到智能应用目录启用后再发起推荐'
+    return
+  }
+  const stage = stageRes.data[app.modelId]
+  if (stage !== '已发布') {
+    blockedReason.value = `关联模型「${app.modelName} ${app.version}」当前为「${stage || '未登记'}」，仅已发布版本可被调用，请到算法模型资产维护`
+    return
+  }
+  blockedReason.value = ''
 }
 
 /** 推荐本身就是一次智能推理：落一条待复核研判记录，供人工确认或驳回后回流 */
@@ -116,9 +144,18 @@ onMounted(() => {
 
 <template>
   <ElDialog v-model="visible" title="AI 推荐预案" width="760px">
-    <ElAlert type="success" :closable="false" show-icon title="智能推荐完成" class="ai-rec-alert">
-      已结合态势、区域、设备可用性与历史处置效果完成匹配，推荐结果需人工确认后生效。
-      <span v-if="inferenceId">已写入研判记录 {{ inferenceId }}，当前待人工复核。</span>
+    <ElAlert
+      :type="blockedReason ? 'warning' : 'success'"
+      :closable="false"
+      show-icon
+      :title="blockedReason ? '推荐能力暂不可用' : '智能推荐完成'"
+      class="ai-rec-alert"
+    >
+      <template v-if="blockedReason">{{ blockedReason }}。</template>
+      <template v-else>
+        已结合态势、区域、设备可用性与历史处置效果完成匹配，推荐结果需人工确认后生效。
+        <span v-if="inferenceId">已写入研判记录 {{ inferenceId }}，当前待人工复核。</span>
+      </template>
     </ElAlert>
 
     <div class="ai-rec-basis">
@@ -162,7 +199,12 @@ onMounted(() => {
 
     <template #footer>
       <ElButton @click="visible = false">取消</ElButton>
-      <ElButton type="primary" :disabled="!selectedId" :loading="confirming" @click="confirm">
+      <ElButton
+        type="primary"
+        :disabled="!selectedId || !!blockedReason"
+        :loading="confirming"
+        @click="confirm"
+      >
         人工确认并采用
       </ElButton>
     </template>

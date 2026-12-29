@@ -462,14 +462,31 @@ export function queryAiRoadmap(): AiRoadmapItem[] {
   return AI_ROADMAP.map((item) => ({ ...item }))
 }
 
+/**
+ * 数据集的目标 / 事件 ID 含日期段（UAV-yyyymmdd-xxx）：与种子研判记录一样按当天平移，
+ * 避免跨天演示时一键试运行产出带旧日期的目标 ID。同一天内重跑 ID 保持稳定，重复判定仍生效。
+ */
+function shiftPlaybookIds(playbook: AiPlaybookItem): AiPlaybookItem {
+  if (!DAY_SHIFT) return playbook
+  const today = dayText(new Date()).replace(/-/g, '')
+  const shift = (id: string) => id.replace(/\d{8}/, today)
+  return {
+    ...playbook,
+    targetId: shift(playbook.targetId),
+    eventId: shift(playbook.eventId),
+    steps: playbook.steps.map((step) => ({ ...step }))
+  }
+}
+
 export function queryAiPlaybooks(): AiPlaybookItem[] {
-  return AI_PLAYBOOKS.map((item) => ({ ...item, steps: item.steps.map((step) => ({ ...step })) }))
+  return AI_PLAYBOOKS.map((item) => shiftPlaybookIds(item))
 }
 
 /** 一键运行测试数据集：按环节串联多个应用，上一环结论写入下一环的链路上下文。 */
 export function runAiPlaybook(playbookId: string): AiPlaybookResult | undefined {
-  const playbook = getAiPlaybook(playbookId)
-  if (!playbook) return undefined
+  const raw = getAiPlaybook(playbookId)
+  if (!raw) return undefined
+  const playbook = shiftPlaybookIds(raw)
   const steps: AiPlaybookStepResult[] = []
   const skippedSteps: string[] = []
   let chainContext = ''

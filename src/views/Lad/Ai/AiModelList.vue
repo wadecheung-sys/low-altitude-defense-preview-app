@@ -1,5 +1,5 @@
 <script setup lang="tsx">
-import { computed, onMounted, reactive, ref, unref } from 'vue'
+import { computed, onActivated, onDeactivated, onMounted, reactive, ref, unref } from 'vue'
 import {
   ElButton,
   ElDescriptions,
@@ -362,7 +362,7 @@ const crudSchemas = reactive<CrudSchema[]>([
               color="#67c23a"
               show-text={false}
             />
-            <span>{`${row.accuracy}%`}</span>
+            <span>{`${row.accuracy.toFixed(1)}%`}</span>
           </div>
         )
       }
@@ -406,7 +406,15 @@ const crudSchemas = reactive<CrudSchema[]>([
 
 const { allSchemas } = useCrudSchemas(crudSchemas)
 
+/** keep-alive 缓存页跨页返回时重拉资产与复核数据，避免与能力总览/应用目录状态脱节 */
+const wasDeactivated = ref(false)
 onMounted(loadAll)
+onDeactivated(() => {
+  wasDeactivated.value = true
+})
+onActivated(() => {
+  if (wasDeactivated.value) loadAll()
+})
 </script>
 
 <template>
@@ -453,10 +461,10 @@ onMounted(loadAll)
             activeModel.evalDatasetRef || '尚未绑定测试数据集'
           }}</ElDescriptionsItem>
           <ElDescriptionsItem label="准确率（评测基准）"
-            >{{ activeModel.accuracy }}%</ElDescriptionsItem
+            >{{ activeModel.accuracy.toFixed(1) }}%</ElDescriptionsItem
           >
           <ElDescriptionsItem label="召回率（评测基准）"
-            >{{ activeModel.recall }}%</ElDescriptionsItem
+            >{{ activeModel.recall.toFixed(1) }}%</ElDescriptionsItem
           >
           <ElDescriptionsItem label="平均推理耗时"
             >{{ activeModel.latencyMs }} ms</ElDescriptionsItem

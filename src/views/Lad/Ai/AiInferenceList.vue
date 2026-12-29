@@ -1,5 +1,5 @@
 <script setup lang="tsx">
-import { onMounted, reactive, ref, unref } from 'vue'
+import { onActivated, onDeactivated, onMounted, reactive, ref, unref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ElAlert,
@@ -299,6 +299,15 @@ onMounted(async () => {
   const res = await getAiAppListApi({ pageIndex: 1, pageSize: 100 })
   appOptions.value = aiAppOptions(res.data.list)
   applyRouteFilters()
+})
+
+/** keep-alive 缓存页跨页返回时刷新列表，试运行/数据集/复核在其他页产生的记录要及时可见 */
+const wasDeactivated = ref(false)
+onDeactivated(() => {
+  wasDeactivated.value = true
+})
+onActivated(() => {
+  if (wasDeactivated.value) getList()
 })
 </script>
 

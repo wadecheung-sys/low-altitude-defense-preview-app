@@ -1,5 +1,5 @@
 <script setup lang="tsx">
-import { onMounted, reactive, ref, unref } from 'vue'
+import { onActivated, onDeactivated, onMounted, reactive, ref, unref } from 'vue'
 import { ElMessage, ElProgress, ElSwitch, ElTag } from 'element-plus'
 import { ContentWrap } from '@/components/ContentWrap'
 import { Search } from '@/components/Search'
@@ -272,7 +272,17 @@ const crudSchemas = reactive<CrudSchema[]>([
 
 const { allSchemas } = useCrudSchemas(crudSchemas)
 
+/** keep-alive 缓存页跨页返回时刷新列表与模型阶段，保证「可调用」判定与维护动作同步 */
+const wasDeactivated = ref(false)
 onMounted(loadOverview)
+onDeactivated(() => {
+  wasDeactivated.value = true
+})
+onActivated(() => {
+  if (!wasDeactivated.value) return
+  loadOverview()
+  getList()
+})
 </script>
 
 <template>
