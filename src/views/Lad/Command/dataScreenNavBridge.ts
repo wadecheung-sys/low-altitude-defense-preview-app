@@ -8,9 +8,9 @@ export type DataScreenNavBridgeCleanup = () => void
  * 「操作台」弹层由 Axure 原型自身处理，勿在此拦截。
  */
 const NAV_LINKS = [
-  { id: 'u18', path: LAD_BACKEND_HOME_PATH, role: 'button', ariaLabel: '进入控制台' },
-  // 20261228-160200 导出中「历史事件」入口编号为 u95（u112 已改为设备列表图形占位）
-  { id: 'u95', path: LAD_BACKEND_HOME_PATH, role: 'link', ariaLabel: '历史事件' }
+  { id: 'u19', path: LAD_BACKEND_HOME_PATH, role: 'button', ariaLabel: '进入控制台' },
+  // 20261230-112800 导出新增「禁打区」元素导致编号整体 +1：历史事件入口为 u96（原 u95 → u96）
+  { id: 'u96', path: LAD_BACKEND_HOME_PATH, role: 'link', ariaLabel: '历史事件' }
 ] as const
 
 function stopPrototypeEvent(event: Event) {
