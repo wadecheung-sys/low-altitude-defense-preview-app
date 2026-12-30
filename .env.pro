@@ -39,3 +39,6 @@ VITE_USE_ONLINE_ICON=false
 
 # 是否隐藏全局设置按钮
 VITE_HIDE_GLOBAL_SETTING=false
+
+# 对外发布隐藏旧 AI 智能应用模块入口（本地重构不影响历史源码）
+VITE_HIDE_AI_MODULE=true

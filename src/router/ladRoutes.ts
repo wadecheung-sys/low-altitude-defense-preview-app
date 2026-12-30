@@ -416,6 +416,7 @@ export const ladAsyncRouterMap: AppRouteRecordRaw[] = [
       title: 'AI 智能应用',
       icon: 'vi-ant-design:robot-outlined',
       alwaysShow: true,
+      hidden: import.meta.env.VITE_HIDE_AI_MODULE === 'true',
       reqModule: '10'
     },
     children: [
